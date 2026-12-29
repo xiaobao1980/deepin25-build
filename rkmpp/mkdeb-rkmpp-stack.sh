@@ -92,6 +92,16 @@ shopt -u nullglob
 # --- DEBIAN 元数据 -------------------------------------------------------------
 mkdir -p "$STAGE/DEBIAN" "$STAGE/debian"
 
+# dpkg-shlibdeps 从工作目录的 debian/control 认二进制包名 (排除自依赖),
+# 缺这个文件直接 "cannot read debian/control" 报错 (run 52466605918 实证)
+cat > "$STAGE/debian/control" <<EOF
+Source: rkmpp-stack
+Build-Version: $VER
+
+Package: rkmpp-stack
+Architecture: $ARCH
+EOF
+
 # 包内自带库登记为 shlibs, 让 dpkg-shlibdeps 把 rpath 引到的自有依赖识别为包内提供
 {
     for so in "$STAGE"/usr/local/lib/ffmpeg-rkmpp/lib*.so.* \
@@ -106,25 +116,33 @@ mkdir -p "$STAGE/DEBIAN" "$STAGE/debian"
     done
 } | sort -u > "$STAGE/debian/shlibs.local"
 
-dpkg-shlibdeps -T"$STAGE/debian/substvars" \
-    -l"$STAGE/debian/shlibs.local" \
-    /usr/local/bin/mpv /usr/local/bin/ffmpeg /usr/local/bin/ffprobe \
-    || { echo "[mkdeb] dpkg-shlibdeps 失败 (装 devscripts 并在目标发行版 chroot 内运行)"; exit 1; }
+# 必须在 $STAGE 内运行: debian/shlibs.local 与 debian/control 都按 cwd 相对定位,
+# -l 只是库搜索目录 (之前误把文件路径传给 -l).
+# 另外手工 dpkg-deb --build 不会像 dpkg-buildpackage 那样展开 ${shlibs:Depends},
+# 所以要读回 substvars 自己填进 DEBIAN/control。
+( cd "$STAGE" && dpkg-shlibdeps -Tdebian/substvars \
+    -l"/usr/local/lib:/usr/local/lib/ffmpeg-rkmpp" \
+    /usr/local/bin/mpv /usr/local/bin/ffmpeg /usr/local/bin/ffprobe ) \
+  || { echo "[mkdeb] dpkg-shlibdeps 失败 (装 devscripts 并在目标发行版 chroot 内运行)"; exit 1; }
+SHLIBS_DEPS="$(sed -n 's/^shlibs:Depends=//p' "$STAGE/debian/substvars" 2>/dev/null || true)"
+echo "[mkdeb] shlibs Depends: ${SHLIBS_DEPS:-<空>}"
 
 . /etc/os-release 2>/dev/null || true
-cat > "$STAGE/DEBIAN/control" <<EOF
-Package: rkmpp-stack
-Version: $VER
-Architecture: $ARCH
-Maintainer: deepin25 rockchip build pipeline <localhost>
-Depends: \${shlibs:Depends}
-Built-Distro: ${VERSION_CODENAME:-${UBUNTU_CODENAME:-unknown}}
+{
+    echo "Package: rkmpp-stack"
+    echo "Version: $VER"
+    echo "Architecture: $ARCH"
+    echo "Maintainer: deepin25 rockchip build pipeline <localhost>"
+    [ -n "$SHLIBS_DEPS" ] && echo "Depends: $SHLIBS_DEPS"
+    echo "Built-Distro: ${VERSION_CODENAME:-${UBUNTU_CODENAME:-unknown}}"
+    cat <<EOF
 Description: RK35xx RKMPP hardware decoding stack (mpv + ffmpeg-rockchip + mpp + rga)
  自编译的 RK35xx X11 硬解栈: mpv $MPV_VER (rkmpp 后端补丁) +
  ffmpeg-rockchip (隔离于 /usr/local/lib/ffmpeg-rkmpp) + jellyfin mpp/rga 库,
  含 /etc/mpv/mpv.conf、udev 规则与桌面菜单项。
  本包绑定构建时的发行版与架构, 换档请在目标 chroot 重编。
 EOF
+} > "$STAGE/DEBIAN/control"
 
 cat > "$STAGE/DEBIAN/postinst" <<'EOF'
 #!/bin/sh

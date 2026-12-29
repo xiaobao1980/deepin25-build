@@ -149,7 +149,9 @@ jobs:
         run: |
           set -euo pipefail
           sudo mkdir -p dist
-          sudo cp -f "$CHROOT"/root/out/rkmpp-stack_*.deb "$CHROOT"/root/out/rkmpp-stack_*.sha256 dist/ 2>/dev/null \
+          # 通配符必须由 root 展开: mmdebstrap chroot 的 /root 是 0700,
+          # runner 非特权 shell 展不开 glob, 参数会以字面量进 sudo cp (run 52469010439 实证)
+          sudo sh -c "cp -f '$CHROOT'/root/out/rkmpp-stack_*.deb '$CHROOT'/root/out/rkmpp-stack_*.sha256 dist/" \
             || { echo "::error::chroot /root/out 下没有 rkmpp-stack deb"; sudo ls -l "$CHROOT/root/out" 2>/dev/null; exit 1; }
           sudo chown -R "$(id -u):$(id -g)" dist
           echo "=== 产物 ==="

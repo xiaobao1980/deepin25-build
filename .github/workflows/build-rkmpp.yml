@@ -113,9 +113,14 @@ jobs:
 
       - name: 在 crimson chroot 内编译并打包 deb
         # 原生 arm64 4 核预计 40-90 分钟; amd64+qemu 备胎路径接近构建机耗时, 统一给 4 小时
+        # 先挂 /dev + /proc: 编译脚本第 42 行 exec > >(tee ...) 进程替换依赖 /dev/fd,
+        # 裸 chroot 没有该别名会直接 "No such file or directory" 秒杀 (run 52464933370 实证)。
         timeout-minutes: 240
         run: |
           set -euo pipefail
+          sudo mkdir -p "$CHROOT/dev" "$CHROOT/proc"
+          sudo mount --rbind /dev "$CHROOT/dev"
+          sudo mount -t proc proc "$CHROOT/proc"
           sudo chroot "$CHROOT" /bin/bash -c '
             set -x
             export DEBIAN_FRONTEND=noninteractive

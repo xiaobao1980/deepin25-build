@@ -1671,8 +1671,10 @@ INNER
 # 前置: 与本脚本同目录的 rkmpp/ (rk35xx-rkmpp-mpv-build.sh + mpp.patch)
 # 产物: /usr/local/bin/{mpv,ffmpeg} + /usr/local/lib/ffmpeg-rkmpp + /etc/mpv/mpv.conf
 # 关闭: RKMPP_STACK=no (完整流程会跳过本步)
-# 捷径: rkmpp/debs/ 下有 build-rkmpp.yml (ARM runner) 产出的 rkmpp-stack_*_arm64.deb 时,
-#       先 dpkg 安装再走同一道复核门槛; 复核不过自动回落源码编译 (RKMPP_DEB=no 强制编译)。
+# 捷径: rkmpp/debs/ 下有预编硬解栈 deb 时, 先安装再走同一道复核门槛;
+#       单包 rkmpp-stack_*_arm64.deb (build-rkmpp.yml ARM runner 产物, 含 mpv),
+#       或加放 mpv-rkmpp_*_arm64.deb 成双包 (rkmpp-deb-scaffold 拆分档) 均可;
+#       复核不过自动回落源码编译 (RKMPP_DEB=no 强制编译)。
 #===============================================================================
 step_rkmpp() {
     local SCRIPT_DIR ASSET_DIR
@@ -1721,34 +1723,45 @@ VIN
         log "第 2c 步完成: /usr/local/bin/mpv (rkmpp 后端) + ffmpeg-rockchip 已就绪"
     }
 
-    # --- 预编 deb 捷径: build-rkmpp.yml 在 ARM runner 上产出的 rkmpp-stack deb ---
+    # --- 预编 deb 捷径: 单包模式 (CI 自编 rkmpp-stack, 含 mpv) 或
+    #     双包模式 (scaffold 拆分档: rkmpp-stack 不含 mpv + mpv-rkmpp 依赖同版本锁) ---
     if [ "${RKMPP_DEB:-auto}" != "no" ]; then
-        local DEB_DIR="${RKMPP_DEB_DIR:-$ASSET_DIR/debs}" cand
+        local DEB_DIR="${RKMPP_DEB_DIR:-$ASSET_DIR/debs}" cand mpvcand mode
         cand="$(ls -1t "$DEB_DIR"/rkmpp-stack_*_arm64.deb 2>/dev/null | head -1 || true)"
-        if [ -n "$cand" ]; then
-            log "发现预编硬解栈: $(basename "$cand") → 先走安装捷径 (RKMPP_DEB=no 强制源码编译)"
+        mpvcand="$(ls -1t "$DEB_DIR"/mpv-rkmpp_*_arm64.deb 2>/dev/null | head -1 || true)"
+        mode=none
+        [ -n "$cand" ] && mode=single
+        [ -n "$cand" ] && [ -n "$mpvcand" ] && mode=dual
+        if [ "$mode" != none ]; then
+            log "发现预编硬解栈 ($mode 模式): $(basename "$cand")${mpvcand:+ + $(basename "$mpvcand")} → 先走安装捷径 (RKMPP_DEB=no 强制源码编译)"
             mkdir -p "$ROOTFS_DIR/root"
             install -m 644 "$cand" "$ROOTFS_DIR/root/rkmpp-stack.deb"
+            [ "$mode" = dual ] && install -m 644 "$mpvcand" "$ROOTFS_DIR/root/mpv-rkmpp.deb"
             cat > "$ROOTFS_DIR/.step-rkmpp-deb.sh" <<'DEBIN'
 set -x
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq || true
-if apt-get install -y /root/rkmpp-stack.deb; then
+# 双包必须同一事务: mpv-rkmpp 用 Depends: rkmpp-stack (= 同版本) 锁死配对。
+# scaffold 档 Conflicts: mpv / librockchip-mpp1, apt -y 会自动连带移除
+# 2a 装的发行版 mpv 与 librockchip-mpp1 (+依赖它的 gstreamer1.0-rockchip1)。
+PKGS="/root/rkmpp-stack.deb"
+[ -f /root/mpv-rkmpp.deb ] && PKGS="$PKGS /root/mpv-rkmpp.deb"
+if apt-get install -y $PKGS; then
     exit 0
 fi
 # 安装失败: 清掉半装状态, 让后面的源码编译从干净栈开始 (build 模式自带 do_uninstall)
-dpkg -r rkmpp-stack >/dev/null 2>&1 || true
+dpkg -r mpv-rkmpp rkmpp-stack >/dev/null 2>&1 || true
 apt-get -fy install -y || true
 exit 1
 DEBIN
             if chroot_run /.step-rkmpp-deb.sh && rkmpp_verify; then
-                rm -f "$ROOTFS_DIR/.step-rkmpp-deb.sh" "$ROOTFS_DIR/root/rkmpp-stack.deb"
-                log "预编包安装并复核通过, 跳过源码编译 (省约 2.5-3 小时)"
+                rm -f "$ROOTFS_DIR/.step-rkmpp-deb.sh" "$ROOTFS_DIR/root/rkmpp-stack.deb" "$ROOTFS_DIR/root/mpv-rkmpp.deb"
+                log "预编包 ($mode 模式) 安装并复核通过, 跳过源码编译 (省约 2.5-3 小时)"
                 rkmpp_finish
                 return 0
             fi
-            warn "预编包安装或复核未通过 (可能是发行版/ABI 漂移), 回落源码编译"
-            rm -f "$ROOTFS_DIR/.step-rkmpp-deb.sh" "$ROOTFS_DIR/root/rkmpp-stack.deb"
+            warn "预编包安装或复核未通过 (可能是发行版/ABI 漂移或版本配对不符), 回落源码编译"
+            rm -f "$ROOTFS_DIR/.step-rkmpp-deb.sh" "$ROOTFS_DIR/root/rkmpp-stack.deb" "$ROOTFS_DIR/root/mpv-rkmpp.deb"
         else
             log "$DEB_DIR 下无 rkmpp-stack_*_arm64.deb, 走源码编译"
         fi
@@ -2775,8 +2788,10 @@ $_UI_RULE
    BASE_ALLOW_KERNEL=yes    允许把带内核的 rootfs 打成"通用"母本
    MKJOBS=4                 第 9 步(2c)源码编译并行度, 默认 2 (小内存虚机别调高)
    RKMPP_DEB=no             第 9 步(2c)禁用预编 deb 捷径, 强制源码编译
-   RKMPP_DEB_DIR=DIR        预编 rkmpp-stack deb 目录 (默认 rkmpp/debs/, 产物来自
-                            Actions → Build RKMPP+mpv Stack .deb, 复核不过自动回落编译)
+   RKMPP_DEB_DIR=DIR        预编硬解栈 deb 目录 (默认 rkmpp/debs/):
+                            单包 rkmpp-stack_*.deb = Actions 自编档 (含 mpv);
+                            再放 mpv-rkmpp_*.deb 则切双包模式 (scaffold 拆分档,
+                            同事务安装; 复核不过自动回落源码编译)
 EOF
 }
 

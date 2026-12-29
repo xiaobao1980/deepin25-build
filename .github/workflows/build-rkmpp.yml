@@ -159,7 +159,8 @@ jobs:
           for f in dist/*.deb; do
             echo "--- $(basename "$f")"
             dpkg-deb -f "$f" Package Version Architecture Depends | sed 's/^/    /'
-            dpkg-deb -c "$f" | awk "{print \$6}" | grep '^/usr/local' | head -8 | sed 's/^/    /'
+            # dpkg-deb -c 路径带 ./ 前缀; 纯展示行, grep 空匹配不能炸步骤 (run 52470274320 实证)
+            dpkg-deb -c "$f" | awk "{print \$6}" | grep '^\./usr/local' | head -8 | sed 's/^/    /' || true
           done
           {
             echo "## rkmpp+mpv 硬解栈 deb (crimson arm64 原生编译)"

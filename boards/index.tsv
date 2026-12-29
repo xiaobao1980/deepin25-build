@@ -1,0 +1,107 @@
+board_id	soc	name	vendor	bootconfig	dtb	uboot_form	file
+9tripod-x3568-v4	rk3568	X3568 v4	9tripod	9tripod-x3568-v4-rk3568_defconfig	rockchip/rk3568-9tripod-x3568-v4.dtb		rk3568/9tripod-x3568-v4.board
+am60-sa12	rk3588	AM60 CVTE SA12 OPS	rockchip	am60-sa12-rk3588_defconfig	rockchip/rk3588-am60-sa12.dtb	spl	rk3588/am60-sa12.board
+armsom-aim7-io	rk3588	AIM7 IO	armsom	armsom-aim7-io-rk3588_defconfig	rockchip/rk3588-armsom-aim7-io.dtb	spl	rk3588/armsom-aim7-io.board
+armsom-cm5-io	rk3576	CM5 IO (RK3576)	armsom	armsom-cm5-io-rk3576_defconfig	rockchip/rk3576-armsom-cm5-io.dtb	spl	rk3576/armsom-cm5-io.board
+armsom-cm5-rpi-cm4-io	rk3576	CM5 CM4 IO	armsom	armsom-cm5-rpi-cm4-io-rk3576_defconfig	rockchip/rk3576-armsom-cm5-rpi-cm4-io.dtb	spl	rk3576/armsom-cm5-rpi-cm4-io.board
+armsom-cm7s-io	rk3588	CM7s IO	armsom	radxa-cm5-io-rk3588s_defconfig	rockchip/rk3588s-armsom-cm7s-io.dtb	spl	rk3588/armsom-cm7s-io.board
+armsom-sige1	rk3528	Sige1	armsom	hinlink_rk3528_defconfig	rockchip/rk3528-armsom-sige1.dtb	spl	rk3528/armsom-sige1.board
+armsom-sige3	rk3568	Sige3	armsom	armsom-sige3-rk3568_defconfig	rockchip/rk3568-armsom-sige3.dtb	spl	rk3568/armsom-sige3.board
+armsom-sige5	rk3576	Sige5	armsom	armsom-sige5-rk3576_defconfig	rockchip/rk3576-armsom-sige5.dtb	spl	rk3576/armsom-sige5.board
+armsom-sige7	rk3588	Sige7	armsom	armsom-sige7-rk3588_defconfig	rockchip/rk3588-armsom-sige7.dtb	spl	rk3588/armsom-sige7.board
+armsom-w3	rk3588	W3	armsom	armsom-w3-rk3588_defconfig	rockchip/rk3588-armsom-w3.dtb	spl	rk3588/armsom-w3.board
+bananapir2pro	rk3568	Banana Pi R2 Pro	sinovoip	bpi-r2-pro-rk3568_defconfig	rockchip/rk3568-bpi-r2-pro.dtb		rk3568/bananapir2pro.board
+cm3588-nas	rk3588	CM3588 NAS	friendlyelec	cm3588-nas-rk3588_defconfig	rockchip/rk3588-friendlyelec-cm3588-nas.dtb	single	rk3588/cm3588-nas.board
+coolpi-cm5	rk3588	CM5 EVB	cool-pi	coolpi-cm5-evb-rk3588_defconfig	rockchip/rk3588-coolpi-cm5-evb.dtb	spl	rk3588/coolpi-cm5.board
+coolpi-genbook	rk3588	GenBook	cool-pi	coolpi-cm5-genbook-rk3588_defconfig	rockchip/rk3588-coolpi-cm5-genbook.dtb	spl	rk3588/coolpi-genbook.board
+cyber-aib-rk3588	rk3588	Cyber Aib RK3588	rockchip	rk3588-cyber-aib_defconfig	rockchip/rk3588-cyber-aib.dtb	spl	rk3588/cyber-aib-rk3588.board
+dshanpi-a1-cm5-waveshare-cm5-to-pi5-adapter	rk3576	100ASK DshanPi A1 CM5 on Waveshare CM5-to-Pi5-Adapter	dongshanpi	dshanpi-a1-cm5-rk3576_defconfig	rockchip/rk3576-dshanpi-a1-cm5-waveshare-cm5-to-pi5-adapter.dtb	spl	rk3576/dshanpi-a1-cm5-waveshare-cm5-to-pi5-adapter.board
+dshanpi-a1	rk3576	100ASK DShanPI A1	dongshanpi	dshanpi-a1-rk3576_defconfig	rockchip/rk3576-100ask-dshanpi-a1.dtb	spl	rk3576/dshanpi-a1.board
+dshanpi-r1	rk3568	100ASK DshanPi R1 / R1+	dongshanpi	dshanpi-r1-rk3568_defconfig	rockchip/rk3568-dshanpi-r1.dtb		rk3568/dshanpi-r1.board
+easepi-r1	rk3568	EasePi-R1	linkease	easepi-r1-rk3568_defconfig	rockchip/rk3568-easepi-r1.dtb	spl	rk3568/easepi-r1.board
+eltay-rm66	rk3566	ELTAY RM66	elron	eltay-rm66-rk3566_defconfig	rockchip/rk3566-eltay-rm66-bb-cm4.dtb		rk3566/eltay-rm66.board
+firefly-itx-3588j	rk3588	ITX-3588J	firefly	rock-5b-rk3588_defconfig	rockchip/rk3588-firefly-itx-3588j.dtb	spl	rk3588/firefly-itx-3588j.board
+fxblox-rk1	rk3588	FxBlox RK1	rockchip	fxblox-rk1-rk3588_defconfig	rockchip/rk3588-fxblox-rk1.dtb	spl	rk3588/fxblox-rk1.board
+graperain-g3568-v2	rk3568	G3568 v2	graperain	graperain-g3568-v2-rk3568_defconfig	rockchip/rk3568-graperain-g3568-v2.dtb		rk3568/graperain-g3568-v2.board
+h96-m9	rk3576	H96 Max M9	h96	h96-m9s-rk3576_defconfig	rockchip/rk3576-h96-m9s.dtb	spl	rk3576/h96-m9.board
+hinlink-h28k	rk3528	H28k	hinlink	hinlink_rk3528_defconfig	rockchip/rk3528-hinlink-h28k.dtb	spl	rk3528/hinlink-h28k.board
+hinlink-h66k	rk3568	H66K	hinlink	radxa-e25-rk3568_defconfig	rockchip/rk3568-hinlink-h66k.dtb	spl	rk3568/hinlink-h66k.board
+hinlink-h68k	rk3568	H68K	hinlink	radxa-e25-rk3568_defconfig	rockchip/rk3568-hinlink-h68k.dtb	spl	rk3568/hinlink-h68k.board
+hinlink-h88k	rk3588	H88K	hinlink	rock-5b-rk3588_defconfig	rockchip/rk3588-hinlink-h88k.dtb	spl	rk3588/hinlink-h88k.board
+hinlink-hnas	rk3568	HNAS	hinlink	radxa-e25-rk3568_defconfig	rockchip/rk3568-hinlink-hnas.dtb	spl	rk3568/hinlink-hnas.board
+hinlink-ht2	rk3528	HT2	hinlink	hinlink_rk3528_defconfig	rockchip/rk3528-hinlink-ht2.dtb	spl	rk3528/hinlink-ht2.board
+lckfb-taishanpi	rk3566	LCKFB Taishan Pi	rockchip	lckfb-tspi-rk3566_defconfig	rockchip/rk3566-lckfb-tspi.dtb	spl	rk3566/lckfb-taishanpi.board
+lubancat2	rk3568	Lubancat2	rockchip	lubancat-2-rk3568_defconfig	rockchip/rk3568-lubancat-2.dtb	spl	rk3568/lubancat2.board
+lubancat-3-v2	rk3576	LubanCat 3 v2	embedfire	lubancat-3-v2-rk3576_defconfig	rockchip/rk3576-lubancat-3-v2.dtb		rk3576/lubancat-3-v2.board
+lubancat-4	rk3588	LubanCat 4	embedfire	lubancat-4-rk3588s_defconfig	rockchip/rk3588s-lubancat-4.dtb	spl	rk3588/lubancat-4.board
+luckfox-core3566	rk3566	Core3566	luckfox	luckfox-core3566-rk3566_defconfig	rockchip/rk3566-luckfox-core3566.dtb	spl	rk3566/luckfox-core3566.board
+mangopi-m28k	rk3528	M28K	mangopi	hinlink_rk3528_defconfig	rockchip/rk3528-mangopi-m28k.dtb	spl	rk3528/mangopi-m28k.board
+mixtile-edge2	rk3568	Edge 2	mixtile	mixtile-edge2-rk3568_defconfig	rockchip/rk3568-mixtile-edge2.dtb		rk3568/mixtile-edge2.board
+nanopi-neo3-plus	rk3528	NanoPi NEO3+	friendlyelec	hinlink_rk3528_defconfig	rockchip/rk3528-nanopi-neo3-plus.dtb	spl	rk3528/nanopi-neo3-plus.board
+nanopi-r28s	rk3528	NanoPi R28S	friendlyelec	hinlink_rk3528_defconfig	rockchip/rk3528-nanopi-rev03.dtb	spl	rk3528/nanopi-r28s.board
+nanopi-r3s	rk3566	NanoPi R3S	friendlyelec	nanopi-r3s-rk3566_defconfig	rockchip/rk3566-nanopi-r3s.dtb	spl	rk3566/nanopi-r3s.board
+nanopi-r5c	rk3568	NanoPi R5C	friendlyelec	nanopi-r5c-rk3568_defconfig	rockchip/rk3568-nanopi-r5c.dtb		rk3568/nanopi-r5c.board
+nanopi-r5s	rk3568	NanoPi R5S	friendlyelec	nanopi-r5s-rk3568_defconfig	rockchip/rk3568-nanopi-r5s.dtb		rk3568/nanopi-r5s.board
+nanopi-zero2	rk3528	NanoPi Zero2	friendlyelec	hinlink_rk3528_defconfig	rockchip/rk3528-nanopi-rev01.dtb	spl	rk3528/nanopi-zero2.board
+odroidm1s	rk3566	ODROID M1S	hardkernel		rockchip/rk3566-odroid-m1s.dtb		rk3566/odroidm1s.board
+orangepi3b	rk3566	Orange Pi 3B	xunlong	orangepi-3b-rk3566_defconfig			rk3566/orangepi3b.board
+orangepi5b	rk3588	Orange Pi 5B	xunlong	orangepi-5b-rk3588s_defconfig	rockchip/rk3588s-orangepi-5b.dtb	spl	rk3588/orangepi5b.board
+orangepi5-max	rk3588	Orange Pi 5 Max	xunlong	orangepi-5-max-rk3588_defconfig	rockchip/rk3588-orangepi-5-max.dtb	spl	rk3588/orangepi5-max.board
+orangepi5pro	rk3588	Orange Pi 5 Pro	xunlong	orangepi_5_pro_defconfig	rockchip/rk3588s-orangepi-5-pro.dtb	spl	rk3588/orangepi5pro.board
+orangepi5-ultra	rk3588	Orange Pi 5 Ultra	xunlong	orangepi-5-ultra-rk3588_defconfig	rockchip/rk3588-orangepi-5-ultra.dtb	spl	rk3588/orangepi5-ultra.board
+photonicat2	rk3576	Photonicat2	ariaboard	photonicat2-rk3576_defconfig	rockchip/rk3576-photonicat2.dtb	spl	rk3576/photonicat2.board
+quartz64a	rk3566	Pine Quartz64 A	pine64	quartz64-a-rk3566_defconfig	rockchip/rk3566-quartz64-a.dtb		rk3566/quartz64a.board
+quartz64b	rk3566	Pine Quartz64 B	pine64	quartz64-b-rk3566_defconfig	rockchip/rk3566-quartz64-b.dtb		rk3566/quartz64b.board
+quartz64-zero	rk3566	Quartz64 Zero	pine64	quartz64-zero-rk3566_defconfig	rockchip/rk3566-quartz64-zero.dtb		rk3566/quartz64-zero.board
+radxa-e20c	rk3528	E20C	radxa	radxa_e20c_rk3528_defconfig	rockchip/rk3528-radxa-e20c.dtb	spl	rk3528/radxa-e20c.board
+recomputer-rk3576-module-devkit	rk3576	reComputer RK3576 Module Dev Kit	seeed-studio	recomputer-rk3576-module-devkit_defconfig	rockchip/rk3576-recomputer-rk3576-module-devkit.dtb	spl	rk3576/recomputer-rk3576-module-devkit.board
+retro-lite-cm5	rk3588	Retro Lite CM5	retroid	retro-lite-cm5-rk3588s_defconfig	rockchip/rk3588s-retro-lite-cm5.dtb	spl	rk3588/retro-lite-cm5.board
+rk3566-box-demo	rk3566	RK3566 BOX DEMO	rockchip	generic-rk3568_defconfig	rockchip/rk3566-box-demo.dtb	spl	rk3566/rk3566-box-demo.board
+rock-3c	rk3566	Rock 3C	radxa	rock-3c-rk3566_defconfig	rockchip/rk3566-rock-3c.dtb	spl	rk3566/rock-3c.board
+rock-5-cmio	rk3588	CM5	radxa	radxa-cm5-io-rk3588s_defconfig	rockchip/rk3588s-radxa-cm5-io.dtb	spl	rk3588/rock-5-cmio.board
+rock-5-cm-rpi-cm4-io	rk3588	CM5 on RPi CM4 IO	radxa	radxa-cm5-rpi-cm4-io-rk3588s_defconfig	rockchip/rk3588s-radxa-cm5-rpi-cm4-io.dtb	spl	rk3588/rock-5-cm-rpi-cm4-io.board
+station-m2	rk3566	Station M2	firefly	station-m2-rk3566_defconfig	rockchip/rk3566-roc-pc.dtb	spl	rk3566/station-m2.board
+station-m3	rk3588	Station M3	firefly	roc-pc-rk3588s_defconfig	rockchip/rk3588s-roc-pc.dtb	spl	rk3588/station-m3.board
+station-p2	rk3568	Station P2	firefly	roc-pc-rk3568_defconfig	rockchip/rk3568-roc-pc.dtb		rk3568/station-p2.board
+turing-rk1	rk3588	Turing RK1	rockchip	turing-rk1-rk3588_defconfig	rockchip/rk3588-turing-rk1.dtb	spl	rk3588/turing-rk1.board
+yy3568	rk3568	YY3568	youyeetoo	youyeetoo-yy3568-rk3568_defconfig	rockchip/rk3568-yy3568.dtb	spl	rk3568/yy3568.board
+anbernic-rg-ds	rk3568	RG DS	anbernic		rockchip/rk3568-anbernic-rg-ds.dtb	spl	rk3568/anbernic-rg-ds.board
+anbernic-rg-vita-pro	rk3576	RG Vita Pro	anbernic	generic-rk3576_defconfig	rockchip/rk3576-anbernic-rg-vita-pro.dtb	spl	rk3576/anbernic-rg-vita-pro.board
+bananapim5pro	rk3576	Banana Pi M5 Pro	sinovoip	bananapi-m5-pro-rk3576_defconfig	rockchip/rk3576-bananapi-m5-pro.dtb		rk3576/bananapim5pro.board
+bananapim7	rk3588	Banana Pi M7	sinovoip		rockchip/rk3588-bananapi-m7.dtb		rk3588/bananapim7.board
+bigtreetech-cb2	rk3566	CB2	bigtreetech	bigtreetech-cb2-rk3566_defconfig	rockchip/rk3566-bigtreetech-pi2.dtb		rk3566/bigtreetech-cb2.board
+boardcon-sbc3568	rk3568	SBC3568	boardcon		rockchip/rk3568-boardcon-sbc-v4.dtb	spl	rk3568/boardcon-sbc3568.board
+easepi-a2	rk3568	EasePi-A2	linkease	easepi-a2-rk3568_defconfig	rockchip/rk3568-easepi-a2.dtb	spl	rk3568/easepi-a2.board
+easepi-r2	rk3588	EasePi-R2	linkease	easepi-r2-rk3588_defconfig	rockchip/rk3588-easepi-r2.dtb	spl	rk3588/easepi-r2.board
+friendlyelec-rk3588	rk3588	NanoPi R6/M6, NanoPC T6	friendlyelec	nanopi6-series-rk3588s_defconfig		spl	rk3588/friendlyelec-rk3588.board
+imb3588	rk3588	IMB3588	rockchip	imb3588_defconfig	rockchip/rk3588-yx-imb3588.dtb	spl	rk3588/imb3588.board
+kickpi-k3b	rk3562	K3B	kickpi		rockchip/rk3562-kickpi-k3b.dtb		rk3562/kickpi-k3b.board
+lubancat-5io	rk3588	LubanCat 5IO	embedfire	lubancat-5io-rk3588_defconfig	rockchip/rk3588-lubancat-5io.dtb	spl	rk3588/lubancat-5io.board
+nanopi-m5	rk3576	NanoPi M5	friendlyelec	nanopi-m5-rk3576_defconfig	rockchip/rk3576-nanopi-m5.dtb		rk3576/nanopi-m5.board
+nanopi-r3s-lts	rk3566	NanoPi R3S LTS	friendlyelec	nanopi-r3s-lts-rk3566_defconfig	rockchip/rk3566-nanopi-r3s-lts.dtb	spl	rk3566/nanopi-r3s-lts.board
+nanopi-r76s	rk3576	NanoPi R76S	friendlyelec	nanopi-r76s-rk3576_defconfig	rockchip/rk3576-nanopi-r76s.dtb	spl	rk3576/nanopi-r76s.board
+odroidm1	rk3568	Odroid M1	hardkernel	odroid-m1-rk3568_defconfig	rockchip/rk3568-odroid-m1.dtb		rk3568/odroidm1.board
+odroidm2	rk3588	Odroid M2	hardkernel	odroid-m2-rk3588s_defconfig	rockchip/rk3588s-odroid-m2.dtb		rk3588/odroidm2.board
+orangepi5	rk3588	Orange Pi 5	xunlong	orangepi-5-rk3588s_defconfig	rockchip/rk3588s-orangepi-5.dtb	spl	rk3588/orangepi5.board
+orangepi5-plus	rk3588	Orange Pi 5+	xunlong	orangepi-5-plus-rk3588_defconfig	rockchip/rk3588-orangepi-5-plus.dtb	spl	rk3588/orangepi5-plus.board
+radxa-cm4-io	rk3576	CM4-IO	radxa	radxa-cm4-io-rk3576_defconfig	rockchip/rk3576-radxa-cm4-io.dtb	spl	rk3576/radxa-cm4-io.board
+radxa-cm5-io	rk3588	CM5 IO	radxa	radxa-cm5-io-rk3588s_defconfig	rockchip/rk3588s-radxa-cm5-io.dtb	spl	rk3588/radxa-cm5-io.board
+radxa-e24c	rk3528	E24C	radxa	radxa-e24c-rk3528_defconfig	rockchip/rk3528-radxa-e24c-spi.dtb	spl	rk3528/radxa-e24c.board
+radxa-e25	rk3568	E25	radxa	radxa-e25-rk3568_defconfig	rockchip/rk3568-radxa-e25.dtb	spl	rk3568/radxa-e25.board
+radxa-e52c	rk3588	E52C	radxa	radxa-e52c-rk3588s_defconfig	rockchip/rk3588s-radxa-e52c.dtb	spl	rk3588/radxa-e52c.board
+radxa-e54c	rk3588	E54C	radxa	radxa-e54c-rk3588s_defconfig	rockchip/rk3588s-radxa-e54c.dtb	spl	rk3588/radxa-e54c.board
+radxa-rock-4d	rk3576	Rock 4D	radxa	rock-4d-spi-rk3576_defconfig	rockchip/rk3576-rock-4d-spi.dtb	spl	rk3576/radxa-rock-4d.board
+radxa-zero3	rk3566	ZERO 3	radxa	radxa-zero3-rk3566_defconfig	rockchip/rk3566-radxa-zero3.dtb	spl	rk3566/radxa-zero3.board
+recomputer-rk3576-devkit	rk3576	reComputer RK3576	seeed-studio	recomputer-rk3576-devkit_defconfig	rockchip/rk3576-recomputer-rk3576-devkit.dtb	spl	rk3576/recomputer-rk3576-devkit.board
+recomputer-rk3588-devkit	rk3588	reComputer RK3588	seeed-studio	recomputer-rk3588-devkit_defconfig	rockchip/rk3588-recomputer-rk3588-devkit.dtb	spl	rk3588/recomputer-rk3588-devkit.board
+rock-2a	rk3528	ROCK 2A	radxa	rock-2-rk3528_defconfig	rockchip/rk3528-rock-2a.dtb	spl	rk3528/rock-2a.board
+rock-2f	rk3528	ROCK 2F	radxa	rock-2-rk3528_defconfig	rockchip/rk3528-rock-2f.dtb	spl	rk3528/rock-2f.board
+rock-3a	rk3568	Rock 3A	radxa	rock-3a-rk3568_defconfig	rockchip/rk3568-rock-3a.dtb	spl	rk3568/rock-3a.board
+rock-5a	rk3588	Rock 5A	radxa	rock-5a-rk3588s_defconfig	rockchip/rk3588s-rock-5a.dtb	spl	rk3588/rock-5a.board
+rock-5b	rk3588	Rock 5B	radxa	rock-5b-rk3588_defconfig	rockchip/rk3588-rock-5b.dtb	spl	rk3588/rock-5b.board
+rock-5b-plus	rk3588	Rock 5B+	radxa	rock5b-rk3588_defconfig	rockchip/rk3588-rock-5b-plus.dtb	spl	rk3588/rock-5b-plus.board
+rock-5c	rk3588	Rock 5C	radxa	rock-5c-rk3588s_defconfig	rockchip/rk3588s-rock-5c.dtb	spl	rk3588/rock-5c.board
+rock-5-itx	rk3588	Rock 5 ITX	radxa	rock-5-itx-rk3588_defconfig	rockchip/rk3588-rock-5-itx.dtb		rk3588/rock-5-itx.board
+rock-5t	rk3588	Rock 5T	radxa	rock5b-rk3588_defconfig	rockchip/rk3588-rock-5t.dtb	spl	rk3588/rock-5t.board
+youyeetoo-r1-v3	rk3588	R1 v3	youyeetoo	youyeetoo-r1-rk3588s_defconfig	rockchip/rk3588s-youyeetoo-r1.dtb	spl	rk3588/youyeetoo-r1-v3.board
+youyeetoo-yy3588	rk3588	YY3588	youyeetoo	youyeetoo-yy3588-rk3588_defconfig	rockchip/rk3588-youyeetoo-yy3588.dtb	spl	rk3588/youyeetoo-yy3588.board

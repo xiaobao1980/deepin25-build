@@ -1,0 +1,23 @@
+[Unit]
+Description=Remove build-time live user after OEM first-boot
+# 时序: 夹在 OEM 首次启动服务之后、lightdm 正式 greeter 之前
+After=deepin-installer-first-boot.service
+Before=lightdm.service
+# 关键: PartOf=lightdm.service 让 lightdm 的任何 restart 都 propagate 重启本服务,
+# 即使本服务当前是 active 也会重跑(解决 Wants 不重跑已 active 单元的问题),
+# 从而实现 "OEM 收尾 restart lightdm 时真正触发删除"。
+PartOf=lightdm.service
+
+[Service]
+Type=oneshot
+# 不设置 RemainAfterExit: 服务跑完回到 inactive, 使 lightdm 每次重启(含 OEM 收尾的
+# restart lightdm)都会重新触发本服务, 从而在 "OEM 建好真实用户、lightdm 重启出 greeter 前"
+# 才删除 deepin。删除逻辑自带幂等保护(仅当存在非 deepin 的 uid>=1000 用户才删)。
+# 保护判断: 仅当系统里已存在"非 deepin 的 uid>=1000 普通用户"(即 OEM 已成功建好真实用户)时才删除
+# 构建期 live 用户, 避免 no-first-boot 等场景下误删导致无法登录。
+# deepin-installer-first-boot.service 完成 = OEM 完成且 lightdm 即将以正常 greeter 重启,
+# 此时 deepin 用户未登录, pkill+userdel 安全。
+ExecStart=/bin/bash -c 'if id deepin >/dev/null 2>&1; then found=0; while IFS=: read -r name _ uid _; do if [ "$uid" -ge 1000 ] && [ "$name" != "deepin" ]; then found=1; fi; done < /etc/passwd; if [ "$found" = 1 ]; then pkill -u deepin 2>/dev/null; rm -rf /home/deepin 2>/dev/null; userdel deepin 2>/dev/null && echo "[cleanup] removed build-time deepin user"; fi; fi; exit 0'
+
+[Install]
+WantedBy=multi-user.target

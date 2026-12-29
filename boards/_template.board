@@ -1,0 +1,56 @@
+#===============================================================================
+# deepin-rockchip 板卡定义模板
+#
+# 放置位置: boards/<soc>/<board-id>.board   (也接受 boards/<board-id>.board)
+# 文件格式: 每行 KEY="value", 只解析这些行, **不 source** —— 所以 Armbian 的
+#           config/boards/*.csc/*.conf 可以原样拷进来, 里面的 bash 函数会被忽略。
+#
+# 用法:
+#   sudo ./deepin-rockchip-installer-build.sh --board cm3588-nas 0
+#   sudo ./deepin-rockchip-installer-build.sh --list-boards
+#   BOARD_ID=h96-m9 sudo ./deepin-rockchip-installer-build.sh 0   # 环境变量等价
+#   不指定时从 packages/boot/linux-u-boot-<id>[-vendor]_*.deb 自动推断板卡 ID
+#
+# 从 Armbian 上游批量同步全部 rk35xx 板卡:
+#   ./boards/import-armbian-boards.sh /path/to/armbian/build
+#===============================================================================
+
+#--- 板卡标识 (与文件名一致; 决定产物名与 u-boot deb 匹配) ---------------------
+BOARD_ID="my-board"
+
+#--- 来自 Armbian config/boards 的原始字段 --------------------------------------
+BOARD_NAME="My Board"                       # 人类可读名, 仅用于日志/列表
+BOARD_VENDOR="vendor"                        # 厂商
+BOARDFAMILY="rk35xx"                         # rk35xx / rockchip-rk3588 / rockchip64
+BOOT_SOC="rk3588"                            # rk3528|rk3562|rk3566|rk3568|rk3576|rk3588
+BOOTCONFIG="my-board-rk3588_defconfig"       # u-boot defconfig (仅供追溯, 本脚本不编译 u-boot)
+IMAGE_PARTITION_TABLE="gpt"
+KERNEL_TARGET="vendor"
+BOOT_SCENARIO="spl-blobs"                    # spl-blobs | tpl-blob-atf-mainline
+
+#--- 关键: DTB 匹配 -----------------------------------------------------------
+# 相对 /boot/dtb-<内核版本>/ 的路径, 与 Armbian 的 BOOT_FDT_FILE 同义。
+# 构建时严格按它找 dtb: 找不到就报错并列出同 SOC 的候选, 不会"随便挑一个 dtb"
+# (挑错 dtb = 镜像起不来或外设全废, 比直接失败更糟)。
+BOOT_FDT_FILE="rockchip/rk3588-my-board.dtb"
+# 备选路径 (可选, 空格分隔; 上游重命名 dtb 时用)
+BOOT_FDT_FILE_ALT=""
+
+#--- u-boot 包与形态 ----------------------------------------------------------
+# 留空 = 按 packages/boot/linux-u-boot-<BOARD_ID>[-vendor]_*.deb 自动匹配
+UBOOT_PKG=""
+# 留空 = 按 deb 内容自动识别; 也可强制:
+#   spl    → idbloader.img(seek=64) + u-boot.itb(seek=16384)   老 BSP 两段式
+#   single → u-boot-rockchip.bin(seek=64)                       mainline binman 合并镜像
+UBOOT_FORM=""
+
+#--- deepin 构建期参数 --------------------------------------------------------
+# 调试串口: RK3588/RK3576 多为 ttyS2, 部分 RK3566/RK3568 板为 ttyS0/ttyS3, 按原理图改
+SERIAL_CONSOLE="ttyS2,1500000n8"
+# 追加内核参数 (cma=512M: 4K rkmpp 解码需要大块连续内存, 太小会掉帧)
+APPEND_EXTRA="cma=512M"
+# GPU overlay, 留空=自动探测 /boot/dtb-*/rockchip/overlay/*gpu*.dtbo
+# RK3588/RK3576 的 Mali GPU 在主 dtb 里默认关, 不挂 panthor-gpu.dtbo 只能 llvmpipe 软渲染
+GPU_DTBO=""
+# u-boot 之后第一个分区的起始 MiB (<=16 会覆盖 u-boot)
+PART_START_MIB=16

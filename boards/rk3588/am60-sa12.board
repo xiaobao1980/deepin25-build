@@ -1,0 +1,33 @@
+#===============================================================================
+# am60-sa12 — AM60 CVTE SA12 OPS (TCL IFP86X60M 80-pin OPS 模块)
+# 手工编写, 字段对齐 boards/import-armbian-boards.sh 的输出格式
+# 来源: https://github.com/xiaobao1980/armbian-custom-builds/blob/main/boards/am60-sa12/config/boards/am60-sa12.conf
+#       (抓取时间 2026-12-26)
+#===============================================================================
+
+#--- Armbian 原始字段 ---
+BOARD_NAME="AM60 CVTE SA12 OPS"
+BOARD_VENDOR="rockchip"
+BOARDFAMILY="rockchip-rk3588"
+BOOT_SOC="rk3588"
+BOOTCONFIG="am60-sa12-rk3588_defconfig"
+BOOT_SCENARIO="spl-blobs"
+IMAGE_PARTITION_TABLE="gpt"
+KERNEL_TARGET="vendor"
+
+#--- DTB (来自厂商内核源码树 rk3588-am60-sa12.dts, 通用 vendor dtb 包里没有!) ---
+BOOT_FDT_FILE="rockchip/rk3588-am60-sa12.dtb"
+BOOT_FDT_FILE_ALT=""
+
+#--- u-boot ---
+UBOOT_PKG=""        # 留空=按 debs/am60-sa12|packages/boot 的 linux-u-boot-am60-sa12[-vendor]_*.deb 自动匹配
+UBOOT_FORM="spl"    # 由 BOOT_SCENARIO="spl-blobs" 推导 (Radxa next-dev-v2024.10 vendor u-boot)
+
+#--- deepin 构建期参数 ---
+# vendor 内核 rk-6.1-rkr7.2 用 fiq_debugger, 串口是 ttyFIQ0, 不是主线内核的 ttyS2
+SERIAL_CONSOLE="ttyFIQ0,1500000n8"
+# 对应 conf 的 extraboardargs: console 由构建脚本拼, 这里只补 cma 与 pci=nomsi
+# (drm.edid_firmware 依赖板载 EDID 覆盖文件, deepin 镜像里没有, 暂不带)
+APPEND_EXTRA="cma=512M pci=nomsi"
+GPU_DTBO=""          # 留空=自动探测 rockchip/overlay/*gpu*.dtbo
+PART_START_MIB=16

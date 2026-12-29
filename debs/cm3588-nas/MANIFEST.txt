@@ -1,0 +1,11 @@
+# board          : cm3588-nas
+# imported       : 2026-10-31 11:40:56
+# armbian output : /home/xiaobao/U24/build/output/debs
+# kernel id      : 6.1.172-S8523-D68f5-P365a-C0d5d-H1f88-HK01ba-Vc222-B0577-R448a
+# u-boot pkg     : linux-u-boot-cm3588-nas-vendor_26.11.0-trunk_arm64__2026.10-S5508-P9507-H200b-V102f-Bb936-R448a.deb
+#
+# sha256                                                            size        file
+8670563d38c2b2d7260f75dfdc8b963e23cd4d8dc634057ead4c9eb8df43dc4f   297871552  linux-image-vendor-rk35xx_26.11.0-trunk_arm64__6.1.172-S8523-D68f5-P365a-C0d5d-H1f88-HK01ba-Vc222-B0577-R448a.deb
+4f56f65c27d2bcaccd2af7b9d502675844e599320150f3dece7d455562ab76b7   121723072  linux-dtb-vendor-rk35xx_26.11.0-trunk_arm64__6.1.172-S8523-D68f5-P365a-C0d5d-H1f88-HK01ba-Vc222-B0577-R448a.deb
+4ce86e05f06ee6236850b797769c7999aa46371f9ab05ab98078fc4b7d1636f0    97003712  linux-headers-vendor-rk35xx_26.11.0-trunk_arm64__6.1.172-S8523-D68f5-P365a-C0d5d-H1f88-HK01ba-Vc222-B0577-R448a.deb
+7337bdbf9cb80e3a50674c5d7609b1026d627b00514dc9a9f86149d8d6676488      691812  linux-u-boot-cm3588-nas-vendor_26.11.0-trunk_arm64__2026.10-S5508-P9507-H200b-V102f-Bb936-R448a.deb

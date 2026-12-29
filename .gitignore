@@ -1,0 +1,8 @@
+.DS_Store
+logs/
+_archive/
+packages/
+*.img
+*.ext4
+*.deb
+.workbuddy/

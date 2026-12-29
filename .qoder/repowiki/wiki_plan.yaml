@@ -1,0 +1,47 @@
+version: 1
+repowiki:
+  template: architecture
+  notes:
+    - text: 全部页面使用简体中文撰写。核心交付物是能启动到 deepin 首次设置向导并进桌面的 Rockchip TF 卡镜像(当前实测板为 cm3588-nas)。
+      author: qoder
+    - text: 构建脚本 deepin-rockchip-installer-build.sh 的位置参数编号不等于执行顺序:1=基础rootfs, 2=2a-DDE+安装器, 3=2b-内核+u-boot, 4=3-打包root.ext4, 5=4-合成整盘, 6=2-desktop+kernel, 7=repair, 8=清理(删rootfs与全部产物), 9=2c-rkmpp+mpv, 10=母本打包, 11=母本装内核, 12=母本出货, 0=step_all。正确完整链为 1→2→3→9→4→5,9 必须在 4 之前否则硬解栈烘不进成品;文档中描述流程时必须以此为准。
+      author: qoder
+    - text: 桌面定制修复集中在主脚本写入的 .step-desktop.sh(heredoc INNER 段)内,关键修复包括:sshd PAM 三件套必须用 [success=1] 而非 [success=2](crimson 的 PAM 实现把 skip=2 处理成默认拒绝);deepin crimson common-auth 依赖总线,断总线即 SSH 被拒;dbus.socket 单元缺 Install 段需补启用;diskencrypt 服务 D-Bus 激活超时要 mask;/etc/environment 需烘入 GDK_SCALE=1 GDK_DPI_SCALE=1 否则 gedit 崩溃;U 盘自动挂载三件套为 /etc/udev/rules.d/80-usb-automount.rules + /usr/local/sbin/usb-automount + usb-automount@.service;首启向导依赖手工补建的 deepin-version 与 base-name 文件。
+      author: qoder
+    - text: 严禁在镜像或调试单元里手工起第二个 dbus-daemon --system——它会 unlink 真总线 socket 留下无人监听的孤儿文件,导致所有新总线连接 ECONNREFUSED(DFM 枚举不到盘、NetworkManager 超时皆源于此)。恢复必须 systemctl restart dbus.socket dbus.service 成对重启。此坑已写入脚本删除逻辑,文档不得再推荐该调试手段。
+      author: qoder
+    - text: 构建机为 192.168.60.227(主机名 build-deepin,Ubuntu 24.04,4核/3.8G+7.5G swap,qemu-aarch64 TCG 模拟编译)。rkmpp 步骤编译并行度已固化为 MKJOBS=2,实测约 2.3-2.6 小时;keyring 需预置于 /usr/share/keyrings/deepin-archive-camel-keyring.gpg(该机 IPv6 不通,hkps 拉取会失败)。全量重建总时长 6-8 小时。
+      author: qoder
+    - text: _archive/ 目录是历史脚本快照,logs/ 是构建日志,均不作为架构描述依据;现状以主脚本 4663f7e02fd24d54d66c3f282e1e2a45 版本为准。
+      author: qoder
+  documents:
+    - title: 项目总览与产物形态
+      goal: 说明本工程的目标(为 Rockchip 板卡构建 deepin 25 crimson 可启动镜像)、最终产物(TF 卡整盘镜像与 root.ext4)、首次启动行为(设置向导、建用户、live 用户自动删除)与验收四项(向导/SSH/U盘/gedit)。
+      hints: 参考 docs/使用说明书.md 第一章与第七章;不要引用 _archive。
+    - title: 构建流水线架构
+      goal: 描述主脚本 deepin-rockchip-installer-build.sh 的步骤语义、step_all 内部链(base→custom→rkmpp→pack→full)、参数解析与 preflight_debs 进门检查,以及 .step-desktop.sh INNER heredoc 的注入执行机制。
+      parent: 项目总览与产物形态
+    - title: 通用母本流水线
+      goal: 说明"一份 base root.ext4 母本→每板装内核→合成整盘"的三段式(步骤 10/11/12)、桌面版/服务器版二选一、母本三条硬约束与逐板 20-30 分钟的增量路径。
+      parent: 项目总览与产物形态
+      hints: 主要依据 docs/通用母本流水线.md。
+    - title: 板卡支持体系
+      goal: 描述 boards/ 目录组织(index.tsv 索引、_template.board 模板、按 SoC 分目录的 .board 定义字段:soc/defconfig/dtb/uboot_form/串口/内核参数)与 import-armbian-boards.sh 从 Armbian 批量导入的机制。
+    - title: 内核与 u-boot 备料
+      goal: 说明 debs/<board_id>/ 五件套 deb 的由来、import-from-armbian.sh 导入流程,以及各步骤对 deb 备料的依赖检查。
+      parent: 板卡支持体系
+      hints: 参考 debs/README.md 与实际目录 debs/cm3588-nas、debs/h96-m9。
+    - title: 硬解栈构建(rkmpp+mpv)
+      goal: 描述 rkmpp/rk35xx-rkmpp-mpv-build.sh 在 qemu 模拟下的编译流程、MKJOBS=2 的由来与内存约束、mpp.patch 的作用,以及产物如何在步骤 4 打包前烘入 rootfs。
+      hints: 注意本地 macOS 那份仍是 nproc 原版,构建机副本才是 MKJOBS=2。
+    - title: 镜像定制点与关键修复
+      goal: 系统梳理烘入镜像的全部定制项:sshd PAM success=1 三件套、dbus.socket Install 补齐、diskencrypt mask、GDK_SCALE 修复、U 盘自动挂载三件套、deepin-version/base-name 补建、overlay/ 与 packages/ 的作用。每项给出症状、根因与写法。
+      hints: PAM 与总线相关结论来自实测对照实验,务必按 notes 中的钉定事实表述,不得写回 success=2 方案。
+    - title: 构建机环境与已知坑
+      goal: 记录构建机 192.168.60.227 的硬件与交换配置、keyring 预置方法(HKP 明文查询绕过)、chroot DNS 修复、步骤编号陷阱,以及全量重建耗时预估。
+    - title: 故障诊断实录
+      goal: 沉淀两起典型案例:登录卡死+根分区爆满四坑串联(docs/登录卡死诊断报告-20260910.md),以及 dbus-debug-capture 调试单元劫持总线 socket 致 DFM 枚举失败的孤儿 socket 定位法(inode 对比 ls -i vs ss -xl)。
+      parent: 构建机环境与已知坑
+    - title: 烧录与首启验收
+      goal: 说明镜像写卡方法、首次启动向导流程、四项验收步骤(向导/建用户/SSH 密码登录/U 盘自动挂载/gedit 启动)与板端后续配置。
+      hints: 参考 docs/使用说明书.md 第六、七、十章。

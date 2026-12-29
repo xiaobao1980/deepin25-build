@@ -1,0 +1,33 @@
+#===============================================================================
+# youyeetoo-yy3588 — YY3588
+# 自动生成: boards/import-armbian-boards.sh
+# 来源: armbian/build config/boards/youyeetoo-yy3588.conf @ 5a14de440 2026-10-29
+# 生成时间: 2026-10-31 11:32
+#
+# 只解析 KEY="value" 行; 手改 SERIAL_CONSOLE / APPEND_EXTRA / GPU_DTBO 等
+# 参数不会被下次导入覆盖 (要重置用 --force)。
+#===============================================================================
+
+#--- Armbian 原始字段 ---
+BOARD_NAME="YY3588"
+BOARD_VENDOR="youyeetoo"
+BOARDFAMILY="rockchip-rk3588"
+BOOT_SOC="rk3588"
+BOOTCONFIG="youyeetoo-yy3588-rk3588_defconfig"
+BOOT_SCENARIO="spl-blobs"
+IMAGE_PARTITION_TABLE="gpt"
+KERNEL_TARGET="vendor,current,edge"
+
+#--- DTB (构建时严格按此路径匹配, 找不到即报错并列出候选) ---
+BOOT_FDT_FILE="rockchip/rk3588-youyeetoo-yy3588.dtb"
+BOOT_FDT_FILE_ALT=""
+
+#--- u-boot ---
+UBOOT_PKG=""        # 留空=按 packages/boot/linux-u-boot-youyeetoo-yy3588[-vendor]_*.deb 自动匹配
+UBOOT_FORM="spl"  # 由 BOOT_SCENARIO="spl-blobs" 推导; 留空=按 deb 内容自动识别
+
+#--- deepin 构建期参数 ---
+SERIAL_CONSOLE="ttyS2,1500000n8"
+APPEND_EXTRA="cma=512M"
+GPU_DTBO=""          # 留空=自动探测 rockchip/overlay/*gpu*.dtbo
+PART_START_MIB=16

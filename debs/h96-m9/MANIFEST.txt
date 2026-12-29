@@ -1,0 +1,11 @@
+# board          : h96-m9
+# imported       : 2026-10-31 11:41:03
+# armbian output : /home/xiaobao/U24/build/output/debs
+# kernel id      : 6.1.172-S8523-D68f5-P365a-C0d5d-H1f88-HK01ba-Vc222-B0577-R448a
+# u-boot pkg     : linux-u-boot-h96-m9-vendor_26.11.0-trunk_arm64__2017.09-S39cd-P768a-H2e8d-Vfdd5-Bb936-R448a.deb
+#
+# sha256                                                            size        file
+8670563d38c2b2d7260f75dfdc8b963e23cd4d8dc634057ead4c9eb8df43dc4f   297871552  linux-image-vendor-rk35xx_26.11.0-trunk_arm64__6.1.172-S8523-D68f5-P365a-C0d5d-H1f88-HK01ba-Vc222-B0577-R448a.deb
+4f56f65c27d2bcaccd2af7b9d502675844e599320150f3dece7d455562ab76b7   121723072  linux-dtb-vendor-rk35xx_26.11.0-trunk_arm64__6.1.172-S8523-D68f5-P365a-C0d5d-H1f88-HK01ba-Vc222-B0577-R448a.deb
+4ce86e05f06ee6236850b797769c7999aa46371f9ab05ab98078fc4b7d1636f0    97003712  linux-headers-vendor-rk35xx_26.11.0-trunk_arm64__6.1.172-S8523-D68f5-P365a-C0d5d-H1f88-HK01ba-Vc222-B0577-R448a.deb
+e4e0b5116f0c7279feb1b2ce2b74f326f8f2e7051598da8844c0e8059a5d91cf     1915072  linux-u-boot-h96-m9-vendor_26.11.0-trunk_arm64__2017.09-S39cd-P768a-H2e8d-Vfdd5-Bb936-R448a.deb

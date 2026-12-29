@@ -165,9 +165,9 @@ jobs:
           {
             echo "## rkmpp+mpv 硬解栈 deb (crimson arm64 原生编译)"
             echo
-            '```'
+            echo '```'
             ls -lh dist/
-            '```'
+            echo '```'
             echo
             echo "构建机用法: 下载 \`.deb\` 放进仓库 \`rkmpp/debs/\`, 主脚本 step 9 自动走预编包捷径 (复核不过会回落源码编译)。"
           } >> "$GITHUB_STEP_SUMMARY"

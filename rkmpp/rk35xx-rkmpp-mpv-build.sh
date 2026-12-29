@@ -596,8 +596,13 @@ verify() {
   mpv --hwdec=help 2>&1 | grep -iE 'rkmpp' | head || { log "rkmpp hwdec 未出现"; exit 1; }
   local t="$VIDEO_DIR/4K-Chimei-inn-60mbps.mp4"
   if [ -f "$t" ]; then
-    mpv --vo=null --hwdec=rkmpp-copy --frames=120 "$t" 2>&1 \
-      | grep -iE "Using hardware decoding|Using software decoding" | head -1
+    # 无 TTY 时 mpv 会吞掉 info 日志, 必须 --log-file 落盘; 日志模块标签是 [vd] 不是 [vdec];
+    # vo=null 时 rkmpp 建不了设备(需 GPU 上下文), 回落软解属预期, 本机有 VPU 时用 vo=gpu 才能见硬解行
+    local lg=/tmp/rkmpp-verify.log
+    mpv --no-terminal --vo=null --hwdec=rkmpp-copy --frames=120 --log-file="$lg" "$t" >/dev/null 2>&1 || true
+    grep -aF '[vd]' "$lg" \
+      | grep -iaE "Using hardware decoding|Could not create device" | head -1 \
+      || log "验证日志未取到解码路径行 (查 $lg)"
   else
     log "测试片不存在，跳过播放验证: $t"
   fi

@@ -1,0 +1,233 @@
+name: Build RKMPP+mpv Stack .deb (ARM runner 原生编译)
+
+# 路线③: 在 GitHub ARM64 runner 上**原生**编译 rkmpp+mpv 硬解栈, 产出 rkmpp-stack deb。
+# 构建机下载该 deb 放进 rkmpp/debs/ 后, 主脚本 step 9 (2c) 自动走"预编包安装捷径",
+# 跳过 qemu 模拟下 2.3-2.6 小时的源码编译 (装包 + 复核约 5 分钟)。
+#
+# 关键设计:
+#   · ABI 绑定: deb 的 Depends 由 dpkg-shlibdeps 从目标发行版 SONAME 算出,
+#     所以**不在 runner 宿主 (Ubuntu noble) 上直接编**, 而是 mmdebstrap 拉一个
+#     与目标镜像同档的 crimson arm64 buildd chroot, 在 chroot 内编译打包。
+#   · ARM runner (ubuntu-24.04-arm) 是原生 arm64 → chroot 直接 chroot 运行,
+#     无 qemu 模拟, 编译速度比构建机快 10-20 倍 (实测预期 40-90 分钟)。
+#     选 ubuntu-latest 时回退 qemu-user 模拟 (慢, 仅作 runner 排队时的备胎)。
+#   · 源信任: crimson 源行带 [trusted=yes] + AllowUnauthenticated (deepin SIG
+#     官方 image 构建同款做法), 绕开 runner 上 deepin keyring 的 hkps/debconf 坑。
+#   · mpv 源码 tarball 在 runner 宿主直连 github 下载后拷入 chroot
+#     (构建机上 github 被封才需要预置, CI 不需要)。
+#   · 复核门槛与主脚本 step 9 完全一致: mpv hwdec rkmpp 项 >= 1 且 ffmpeg *_rkmpp
+#     解码器 >= 8, 不过关就 fail 整个 workflow, 绝不产出静默无硬解的包。
+#
+# 产物: rkmpp-stack_<ver>_<arch>.deb (+.sha256) → Artifacts (90 天) + 可选 Release。
+# 用法: Actions → Build RKMPP+mpv Stack .deb → Run workflow。
+#   构建机: 下 deb 放 rkmpp/debs/ → sudo ./deepin-rockchip-installer-build.sh ... 9
+#   (RKMPP_DEB=no 可强制源码编译; 复核不过主脚本会自动回落编译, 不会出坏镜像)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mpv_tag:
+        description: "mpv 上游 tag (与 rkmpp/mpp.patch 适配版本一致, 默认 v0.41.0)"
+        required: false
+        default: "v0.41.0"
+        type: string
+      runner:
+        description: "runner (ARM 原生快 10-20 倍; amd64 走 qemu 模拟仅作备胎)"
+        required: false
+        default: "ubuntu-24.04-arm"
+        type: choice
+        options:
+          - ubuntu-24.04-arm
+          - ubuntu-latest
+      publish_release:
+        description: "构建成功后把 deb 发布到 GitHub Releases"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 330
+    permissions:
+      contents: write
+    env:
+      CHROOT: ${{ github.workspace }}/rkchroot
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ARM runner 原生 arm64, chroot 无需模拟; 只有选 amd64 备胎时才注册 binfmt
+      - name: QEMU binfmt (仅 amd64 备胎)
+        if: ${{ inputs.runner != 'ubuntu-24.04-arm' }}
+        run: docker run --privileged --rm tonistiigi/binfmt --install arm64
+
+      - name: 安装 mmdebstrap
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mmdebstrap
+
+      - name: 引导 crimson arm64 构建 chroot
+        run: |
+          set -euo pipefail
+          rm -rf "$CHROOT"
+          export DEBIAN_FRONTEND=noninteractive
+          # buildd variant 自带 build-essential/dpkg-dev; devscripts 供 dpkg-shlibdeps。
+          # 不装 deepin-keyring: 源行 trusted=yes + 全局 AllowUnauthenticated (SIG 官方做法)。
+          sudo mmdebstrap \
+            --variant=buildd \
+            --components="main,commercial,community" \
+            --include=ca-certificates,curl,devscripts,locales \
+            --aptopt='APT::Get::AllowUnauthenticated "true"' \
+            --aptopt='Acquire::AllowInsecureRepositories "true"' \
+            --architectures=arm64 \
+            --hook-dir=/usr/share/mmdebstrap/hooks/merged-usr \
+            crimson \
+            "$CHROOT" \
+            "deb [trusted=yes] https://community-packages.deepin.com/beige/ crimson main commercial community"
+          echo "=== chroot 内 apt 自检 ==="
+          printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' | sudo tee "$CHROOT/etc/resolv.conf" >/dev/null
+          sudo chroot "$CHROOT" /bin/bash -c '. /etc/os-release && echo "chroot: $PRETTY_NAME ($(dpkg --print-architecture))" && apt-get update -qq && echo apt-ok'
+
+      - name: 下载 mpv 源码 tarball (宿主直连 github)
+        env:
+          MPV_TAG_IN: ${{ inputs.mpv_tag }}
+        run: |
+          set -euo pipefail
+          case "$MPV_TAG_IN" in
+            v[0-9]*) ;;
+            *) echo "::error::mpv_tag 需形如 v0.41.0 (收到: $MPV_TAG_IN)"; exit 1 ;;
+          esac
+          mkdir -p src-in
+          curl -fsSL --retry 3 -o "src-in/mpv-src.tar.gz" \
+            "https://github.com/mpv-player/mpv/archive/refs/tags/${MPV_TAG_IN}.tar.gz"
+          ls -lh src-in/mpv-src.tar.gz
+
+      - name: 拷入构建资产
+        run: |
+          set -euo pipefail
+          sudo mkdir -p "$CHROOT/root/rkmpp-src"
+          sudo cp -f rkmpp/rk35xx-rkmpp-mpv-build.sh rkmpp/mpp.patch rkmpp/mkdeb-rkmpp-stack.sh "$CHROOT/root/rkmpp-src/"
+          sudo cp -f src-in/mpv-src.tar.gz "$CHROOT/root/rkmpp-src/"
+
+      - name: 在 crimson chroot 内编译并打包 deb
+        # 原生 arm64 4 核预计 40-90 分钟; amd64+qemu 备胎路径接近构建机耗时, 统一给 4 小时
+        timeout-minutes: 240
+        run: |
+          set -euo pipefail
+          sudo chroot "$CHROOT" /bin/bash -c '
+            set -x
+            export DEBIAN_FRONTEND=noninteractive
+            export BUILD_BASE=/root/rkmpp-build
+            export MPV_TARBALL=/root/rkmpp-src/mpv-src.tar.gz
+            export MPV_PATCH=/root/rkmpp-src/mpp.patch
+            export VIDEO_DIR=/root
+            export MKJOBS=4
+            export BUILD_DEB=yes
+            export OUTDIR=/root/out
+            mkdir -p /root/out
+            bash /root/rkmpp-src/rk35xx-rkmpp-mpv-build.sh build
+          '
+
+      - name: 复核硬解栈 (门槛与主脚本 step 9 一致)
+        run: |
+          set -euo pipefail
+          sudo chroot "$CHROOT" /bin/bash -c '
+            H=$(/usr/local/bin/mpv --hwdec=help 2>/dev/null | grep -c rkmpp || true)
+            D=$(/usr/local/bin/ffmpeg -hide_banner -decoders 2>/dev/null | grep -c "_rkmpp" || true)
+            echo "RKMPP_VERIFY hwdec=${H:-0} decoders=${D:-0}"
+            [ "${H:-0}" -ge 1 ] && [ "${D:-0}" -ge 8 ]
+          ' || { echo "::error::rkmpp 硬解复核未通过 (需 hwdec>=1 且 decoders>=8)"; exit 1; }
+
+      - name: 收集 deb 产物
+        run: |
+          set -euo pipefail
+          sudo mkdir -p dist
+          sudo cp -f "$CHROOT"/root/out/rkmpp-stack_*.deb "$CHROOT"/root/out/rkmpp-stack_*.sha256 dist/ 2>/dev/null \
+            || { echo "::error::chroot /root/out 下没有 rkmpp-stack deb"; sudo ls -l "$CHROOT/root/out" 2>/dev/null; exit 1; }
+          sudo chown -R "$(id -u):$(id -g)" dist
+          echo "=== 产物 ==="
+          ls -lh dist/
+          for f in dist/*.deb; do
+            echo "--- $(basename "$f")"
+            dpkg-deb -f "$f" Package Version Architecture Depends | sed 's/^/    /'
+            dpkg-deb -c "$f" | awk "{print \$6}" | grep '^/usr/local' | head -8 | sed 's/^/    /'
+          done
+          {
+            echo "## rkmpp+mpv 硬解栈 deb (crimson arm64 原生编译)"
+            echo
+            '```'
+            ls -lh dist/
+            '```'
+            echo
+            echo "构建机用法: 下载 \`.deb\` 放进仓库 \`rkmpp/debs/\`, 主脚本 step 9 自动走预编包捷径 (复核不过会回落源码编译)。"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传 deb 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: rkmpp-stack-deb-${{ github.run_number }}
+          path: |
+            dist/rkmpp-stack_*.deb
+            dist/rkmpp-stack_*.sha256
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: 发布 deb 到 GitHub Releases
+        if: ${{ success() && inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          DATE_TAG="$(date -u +%Y%m%d)"
+          TAG="rkmpp-stack-${DATE_TAG}-r${GITHUB_RUN_NUMBER}"
+          NOTES="## rkmpp+mpv 硬解栈 deb — crimson arm64 (原生 ARM runner 编译)
+
+          构建机用法: 下载 \`rkmpp-stack_*.deb\` 放进仓库 \`rkmpp/debs/\`,
+          step 9 (2c) 自动走预编包安装捷径, 复核不过自动回落源码编译。
+          ⚠ 本包绑定 crimson + arm64, 换发行版/架构不可复用。
+
+          [构建日志](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+          "
+          if ! gh release view "${TAG}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "${TAG}" --repo "$GITHUB_REPOSITORY" \
+              --title "rkmpp-stack ${DATE_TAG} #${GITHUB_RUN_NUMBER}" --notes "${NOTES}"
+          fi
+          sleep 15
+          for round in 1 2 3; do
+            HAVE="$(gh release view "${TAG}" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+            MISSING=0
+            for f in dist/rkmpp-stack_*; do
+              n="$(basename "$f")"
+              printf '%s\n' "$HAVE" | grep -Fxq "$n" && continue
+              gh release upload "${TAG}" "$f" --repo "$GITHUB_REPOSITORY" --clobber || true
+              MISSING=1
+            done
+            [ "${MISSING}" = "0" ] && break
+            sleep 15
+          done
+          HAVE="$(gh release view "${TAG}" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          for f in dist/rkmpp-stack_*.deb; do
+            printf '%s\n' "$HAVE" | grep -Fxq "$(basename "$f")" \
+              || { echo "::error::Release ${TAG} 缺资产 $(basename "$f")"; exit 1; }
+          done
+          echo "Release: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+
+      - name: 失败时保存编译日志
+        if: failure()
+        run: |
+          set -euo pipefail
+          mkdir -p fail-logs
+          sudo cp -f "$CHROOT/root/rkmpp-build/build.log" fail-logs/rkmpp-build.log 2>/dev/null \
+            || echo "无 build.log (可能在 chroot 引导阶段就失败)"
+          sudo chown -R "$(id -u):$(id -g)" fail-logs 2>/dev/null || true
+
+      - name: 上传失败日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rkmpp-build-log-${{ github.run_number }}
+          path: fail-logs/**
+          if-no-files-found: ignore
+          retention-days: 30

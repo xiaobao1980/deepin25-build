@@ -1671,6 +1671,8 @@ INNER
 # 前置: 与本脚本同目录的 rkmpp/ (rk35xx-rkmpp-mpv-build.sh + mpp.patch)
 # 产物: /usr/local/bin/{mpv,ffmpeg} + /usr/local/lib/ffmpeg-rkmpp + /etc/mpv/mpv.conf
 # 关闭: RKMPP_STACK=no (完整流程会跳过本步)
+# 捷径: rkmpp/debs/ 下有 build-rkmpp.yml (ARM runner) 产出的 rkmpp-stack_*_arm64.deb 时,
+#       先 dpkg 安装再走同一道复核门槛; 复核不过自动回落源码编译 (RKMPP_DEB=no 强制编译)。
 #===============================================================================
 step_rkmpp() {
     local SCRIPT_DIR ASSET_DIR
@@ -1680,7 +1682,77 @@ step_rkmpp() {
     [ -f "$ASSET_DIR/mpp.patch" ]                 || die "缺少 rkmpp 补丁: $ASSET_DIR/mpp.patch"
     [ -d "$ROOTFS_DIR/etc" ]                      || die "未找到 $ROOTFS_DIR, 请先跑第 1/2a/2b 步"
 
-    log "第 2c 步: 编译 RKMPP + mpv 硬解栈 (qemu 模拟, 预计 3-5 小时, 中途无进度属正常)"
+    log "第 2c 步: RKMPP + mpv 硬解栈 (优先预编 deb 捷径, 否则 qemu 模拟源码编译 3-5 小时)"
+
+    # --- 共用复核 (不采信自报; 预编包捷径与源码编译同一门槛) ---
+    rkmpp_verify() {
+        cat > "$ROOTFS_DIR/.step-rkmpp-verify.sh" <<'VIN'
+H=$(/usr/local/bin/mpv --hwdec=help 2>/dev/null | grep -c rkmpp)
+D=$(/usr/local/bin/ffmpeg -hide_banner -decoders 2>/dev/null | grep -c '_rkmpp')
+[ -x /usr/local/bin/mpv ] || H=0
+[ -x /usr/local/bin/ffmpeg ] || D=0
+echo "RKMPP_VERIFY hwdec=${H:-0} decoders=${D:-0}"
+exit 0
+VIN
+        local vout hwdec dec
+        vout=$(chroot_run /.step-rkmpp-verify.sh 2>&1 | tr -d '\r')
+        rm -f "$ROOTFS_DIR/.step-rkmpp-verify.sh"
+        hwdec=$(echo "$vout" | sed -n 's/.*hwdec=\([0-9]*\).*/\1/p' | tail -1)
+        dec=$(echo "$vout" | sed -n 's/.*decoders=\([0-9]*\).*/\1/p' | tail -1)
+        log "复核: mpv hwdec rkmpp 项=$hwdec, ffmpeg *_rkmpp 解码器=$dec"
+        # 门槛: hwdec>=1 且 解码器>=8 (h264/hevc/vp9/av1 及其变体)
+        [ "${hwdec:-0}" -ge 1 ] && [ "${dec:-0}" -ge 8 ]
+    }
+
+    # --- 共用收尾 ---
+    rkmpp_finish() {
+        # 保留构建日志, 清掉编译中间产物 (约 2-3G, 不能进镜像)
+        mkdir -p logs
+        [ -f "$ROOTFS_DIR/root/rkmpp-build/build.log" ] && \
+            cp -f "$ROOTFS_DIR/root/rkmpp-build/build.log" "logs/rkmpp-build-$(date +%Y%m%d-%H%M%S).log" || true
+        rm -rf "$ROOTFS_DIR/root/rkmpp-build" "$ROOTFS_DIR/root/rkmpp-src"
+
+        # CMA 兜底: 4K 流畅前提 (deepin 走 extlinux APPEND, 主流程已含 cma=512M; 这里只做校验)
+        if [ -f "$ROOTFS_DIR/boot/extlinux/extlinux.conf" ]; then
+            grep -q 'cma=' "$ROOTFS_DIR/boot/extlinux/extlinux.conf" \
+                || warn "extlinux.conf 无 cma=512M, 4K 播放可能掉帧"
+        fi
+
+        log "第 2c 步完成: /usr/local/bin/mpv (rkmpp 后端) + ffmpeg-rockchip 已就绪"
+    }
+
+    # --- 预编 deb 捷径: build-rkmpp.yml 在 ARM runner 上产出的 rkmpp-stack deb ---
+    if [ "${RKMPP_DEB:-auto}" != "no" ]; then
+        local DEB_DIR="${RKMPP_DEB_DIR:-$ASSET_DIR/debs}" cand
+        cand="$(ls -1t "$DEB_DIR"/rkmpp-stack_*_arm64.deb 2>/dev/null | head -1 || true)"
+        if [ -n "$cand" ]; then
+            log "发现预编硬解栈: $(basename "$cand") → 先走安装捷径 (RKMPP_DEB=no 强制源码编译)"
+            mkdir -p "$ROOTFS_DIR/root"
+            install -m 644 "$cand" "$ROOTFS_DIR/root/rkmpp-stack.deb"
+            cat > "$ROOTFS_DIR/.step-rkmpp-deb.sh" <<'DEBIN'
+set -x
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq || true
+if apt-get install -y /root/rkmpp-stack.deb; then
+    exit 0
+fi
+# 安装失败: 清掉半装状态, 让后面的源码编译从干净栈开始 (build 模式自带 do_uninstall)
+dpkg -r rkmpp-stack >/dev/null 2>&1 || true
+apt-get -fy install -y || true
+exit 1
+DEBIN
+            if chroot_run /.step-rkmpp-deb.sh && rkmpp_verify; then
+                rm -f "$ROOTFS_DIR/.step-rkmpp-deb.sh" "$ROOTFS_DIR/root/rkmpp-stack.deb"
+                log "预编包安装并复核通过, 跳过源码编译 (省约 2.5-3 小时)"
+                rkmpp_finish
+                return 0
+            fi
+            warn "预编包安装或复核未通过 (可能是发行版/ABI 漂移), 回落源码编译"
+            rm -f "$ROOTFS_DIR/.step-rkmpp-deb.sh" "$ROOTFS_DIR/root/rkmpp-stack.deb"
+        else
+            log "$DEB_DIR 下无 rkmpp-stack_*_arm64.deb, 走源码编译"
+        fi
+    fi
 
     local SRC="$ROOTFS_DIR/root/rkmpp-src"
     install -d "$SRC"
@@ -1714,39 +1786,10 @@ INNER
         || die "RKMPP 栈编译失败, 详见 $ROOTFS_DIR/root/rkmpp-build/build.log"
     rm -f "$ROOTFS_DIR/.step-rkmpp.sh"
 
-    # --- 独立复核 (不采信编译脚本自报) ---
-    cat > "$ROOTFS_DIR/.step-rkmpp-verify.sh" <<'VIN'
-H=$(/usr/local/bin/mpv --hwdec=help 2>/dev/null | grep -c rkmpp)
-D=$(/usr/local/bin/ffmpeg -hide_banner -decoders 2>/dev/null | grep -c '_rkmpp')
-[ -x /usr/local/bin/mpv ] || H=0
-[ -x /usr/local/bin/ffmpeg ] || D=0
-echo "RKMPP_VERIFY hwdec=${H:-0} decoders=${D:-0}"
-exit 0
-VIN
-    local vout hwdec dec
-    vout=$(chroot_run /.step-rkmpp-verify.sh 2>&1 | tr -d '\r')
-    rm -f "$ROOTFS_DIR/.step-rkmpp-verify.sh"
-    hwdec=$(echo "$vout" | sed -n 's/.*hwdec=\([0-9]*\).*/\1/p' | tail -1)
-    dec=$(echo "$vout" | sed -n 's/.*decoders=\([0-9]*\).*/\1/p' | tail -1)
-    log "复核: mpv hwdec rkmpp 项=$hwdec, ffmpeg *_rkmpp 解码器=$dec"
-    # 门槛与 Armbian 扩展一致: hwdec>=1 且 解码器>=8 (h264/hevc/vp9/av1 及其变体)
-    if [ "${hwdec:-0}" -lt 1 ] || [ "${dec:-0}" -lt 8 ]; then
-        die "RKMPP 栈验证未通过 (hwdec=$hwdec, decoders=$dec), 拒绝产出无硬解的镜像"
-    fi
+    # --- 独立复核 (与捷径共用 rkmpp_verify, 不采信编译脚本自报) ---
+    rkmpp_verify || die "RKMPP 栈验证未通过, 拒绝产出无硬解的镜像"
 
-    # --- 保留构建日志, 清掉编译中间产物 (约 2-3G, 不能进镜像) ---
-    mkdir -p logs
-    [ -f "$ROOTFS_DIR/root/rkmpp-build/build.log" ] && \
-        cp -f "$ROOTFS_DIR/root/rkmpp-build/build.log" "logs/rkmpp-build-$(date +%Y%m%d-%H%M%S).log"
-    rm -rf "$ROOTFS_DIR/root/rkmpp-build" "$ROOTFS_DIR/root/rkmpp-src"
-
-    # CMA 兜底: 4K 流畅前提 (deepin 走 extlinux APPEND, 主流程已含 cma=512M; 这里只做校验)
-    if [ -f "$ROOTFS_DIR/boot/extlinux/extlinux.conf" ]; then
-        grep -q 'cma=' "$ROOTFS_DIR/boot/extlinux/extlinux.conf" \
-            || warn "extlinux.conf 无 cma=512M, 4K 播放可能掉帧"
-    fi
-
-    log "第 2c 步完成: /usr/local/bin/mpv (rkmpp 后端) + ffmpeg-rockchip 已就绪"
+    rkmpp_finish
 }
 
 #===============================================================================
@@ -2731,6 +2774,9 @@ $_UI_RULE
    ALLOW_ANY_DTB=yes        允许乱选 dtb（调试）
    BASE_ALLOW_KERNEL=yes    允许把带内核的 rootfs 打成"通用"母本
    MKJOBS=4                 第 9 步(2c)源码编译并行度, 默认 2 (小内存虚机别调高)
+   RKMPP_DEB=no             第 9 步(2c)禁用预编 deb 捷径, 强制源码编译
+   RKMPP_DEB_DIR=DIR        预编 rkmpp-stack deb 目录 (默认 rkmpp/debs/, 产物来自
+                            Actions → Build RKMPP+mpv Stack .deb, 复核不过自动回落编译)
 EOF
 }
 

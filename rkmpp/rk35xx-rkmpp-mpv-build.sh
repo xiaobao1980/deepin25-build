@@ -526,6 +526,9 @@ EOF
   ln -sfn /etc/mpv/mpv.conf /usr/local/etc/mpv/mpv.conf
   install_desktop_entry
   # mpp_service = 硬解必需；rga = ffmpeg rkrga 缩放/格式转换滤镜（非解码必需，一并放开）
+  # mkdir -p: 精简 chroot（如 CI 的 buildd 档）没装 udev 时目录不存在，
+  # set -e 下重定向失败会秒杀整个脚本（run 52465415984 实证）
+  mkdir -p /etc/udev/rules.d
   echo 'KERNEL=="mpp_service", MODE="0666"' > /etc/udev/rules.d/99-mpp.rules
   echo 'KERNEL=="rga", MODE="0666"' >> /etc/udev/rules.d/99-mpp.rules
   udevadm control --reload-rules 2>/dev/null || true

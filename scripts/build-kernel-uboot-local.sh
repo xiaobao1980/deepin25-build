@@ -20,7 +20,7 @@
 #   --branch auto|vendor|edge|current      内核分支 (默认 auto: vendor 优先)
 #   --ignore-cache                         禁用 armbian 构件缓存, 从源码重编
 #   --no-import                            只编译, 不跑 import-from-armbian.sh
-#   --armbian-dir DIR                      Armbian 源码树 (默认 /home/xiaobao/U24/build)
+#   --armbian-dir DIR                      Armbian 源码树 (默认自动探测 ~/armbian-build 等常见路径)
 #   --force / --keep-old / --no-link       透传给 import-from-armbian.sh
 #
 # 可选补丁: 存在 boards/userpatches/<board-id>/ 时整棵拷入
@@ -32,7 +32,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ARMBIAN_DIR="${ARMBIAN_DIR:-/home/xiaobao/U24/build}"
+ARMBIAN_DIR="${ARMBIAN_DIR:-}"
 BOARD=""
 TARGET="all"
 IN_BRANCH="auto"
@@ -93,8 +93,17 @@ else
 fi
 c_info "板卡 $BOARD: FAMILY=$FAMILY BRANCH=$BRANCH (KERNEL_TARGET=\"$KT\", 声明文件 $BF)"
 
-#--- 2. Armbian 源码树检查 -----------------------------------------------------
-[ -x "$ARMBIAN_DIR/compile.sh" ] || die "找不到 $ARMBIAN_DIR/compile.sh —— armbian 树不存在? 用 --armbian-dir 指定, 或先: git clone --depth=1 https://github.com/armbian/build $ARMBIAN_DIR"
+#--- 2. Armbian 源码树检查 (未指定时按常见位置自动探测) --------------------------
+if [ -z "$ARMBIAN_DIR" ]; then
+    for _d in "$HOME/armbian-build" /home/xiaobao/armbian-build /home/xiaobao/U24/armbian-build \
+              "$REPO_ROOT/../armbian-build" ./armbian-build; do
+        [ -x "$_d/compile.sh" ] && { ARMBIAN_DIR="$_d"; break; }
+    done
+fi
+if [ -z "$ARMBIAN_DIR" ] || [ ! -x "$ARMBIAN_DIR/compile.sh" ]; then
+    die "找不到 armbian 源码树 (--armbian-dir / ARMBIAN_DIR / 常见路径均未命中)。首次使用请克隆到与本仓库平级的独立目录: git clone --depth=1 https://github.com/armbian/build ~/armbian-build"
+fi
+c_info "armbian 树: $ARMBIAN_DIR"
 
 #--- 3. 注入本板可选补丁 (与 workflow 同步逻辑逐字对齐) ------------------------
 if [ -d "$REPO_ROOT/boards/userpatches/$BOARD" ]; then

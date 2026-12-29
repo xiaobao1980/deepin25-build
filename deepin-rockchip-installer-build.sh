@@ -2590,55 +2590,84 @@ run_step_num() {
 flavor_cn() { [ "$FLAVOR" = "server" ] && echo "服务器版" || echo "桌面版"; }
 
 show_menu() {
-    local _fc _base _pkg _board_line _n
+    local _fc _base _pkg _board_line _n _deb_now
     _fc=$(flavor_cn)
     _board_line="$BOARD_ID"
     [ -n "${BOARD_NAME:-}" ] && _board_line="$_board_line  $BOARD_NAME"
     [ -n "${BOOT_SOC:-}" ]   && _board_line="$_board_line  · $BOOT_SOC"
 
-    if [ -f "${BASE_EXT4:-}" ]; then
-        _base="${C_GR}${BASE_EXT4}${C_RST}  ${C_DIM}$(ls -lh "$BASE_EXT4" | awk '{print $5}')${C_RST}"
+    # 备料状态实时刷新: [K]/[I] 跑完回到菜单时自动变 ✓
+    _deb_now=$(board_deb_dir || true)
+    if [ -n "$_deb_now" ]; then
+        _n=$(ls "$_deb_now"/*.deb 2>/dev/null | wc -l | tr -d ' ')
+        _pkg="${C_GR}✓${C_RST} ${_deb_now}  ${C_DIM}(${_n} 个 deb)${C_RST}"
     else
-        _base="${BASE_EXT4}  ${C_YL}未生成${C_RST}"
+        _pkg="${C_YL}✗ 无 deb${C_RST}  ${C_DIM}按 [K] 本地编译, 或 [I] 从 armbian 输出导入${C_RST}"
     fi
 
-    if [ -n "${_DEB_DIR_SHOW:-}" ]; then
-        _n=$(ls "$_DEB_DIR_SHOW"/*.deb 2>/dev/null | wc -l | tr -d ' ')
-        _pkg="${_DEB_DIR_SHOW}  ${C_DIM}${_n} 个 deb${C_RST}"
+    if [ -f "${BASE_EXT4:-}" ]; then
+        _base="${C_GR}✓${C_RST} ${BASE_EXT4}  ${C_DIM}$(ls -lh "$BASE_EXT4" | awk '{print $5}')${C_RST}"
     else
-        _pkg="${C_YL}无 deb —— 先跑 ./debs/import-from-armbian.sh ${BOARD_ID}${C_RST}"
+        _base="${C_YL}✗ 未生成${C_RST}  ${C_DIM}建好母本后 [12] 每板出货只要 20 分钟${C_RST}"
     fi
 
     cat <<EOF
 
-  ${C_BOLD}deepin 25 · Rockchip 镜像构建${C_RST}   ${C_DIM}$(date '+%Y-%m-%d %H:%M')${C_RST}
+  ${C_BOLD}deepin 25 · Rockchip 镜像构建${C_RST}        ${C_DIM}$(date '+%Y-%m-%d %H:%M')${C_RST}
 $_UI_RULE
-  板卡    ${C_CY}${_board_line}${C_RST}
-  口味    ${C_CY}${_fc}${C_RST}
-  DTB     ${BOOT_FDT_FILE:-按板卡 ID 模糊匹配}
-  内核包  ${_pkg}
-  母本    ${_base}
-  镜像    ${OUT_IMG}
-
-  ${C_DIM}一步到位${C_RST}
-   ${C_BOLD}[0]${C_RST}   完整流程   1 → 2a → 2b → 2c → 3 → 4        ${C_DIM}约 5 小时${C_RST}
-   ${C_BOLD}[12]${C_RST}  从母本出货 复制母本 → 装本板内核 → 合成     ${C_DIM}约 20 分钟${C_RST}
-
-  ${C_DIM}建通用母本（一次性；之后每块板只需 12）${C_RST}
-   ${C_BOLD}[10]${C_RST}  打包通用 root.ext4（不含内核 / u-boot）
-        桌面版 1 → 2 → 9 → 10          服务器版 1 → 10
-
-  ${C_DIM}分步${C_RST}
-   ${C_BOLD}[1]${C_RST} 基础 rootfs        ${C_BOLD}[2]${C_RST} 桌面 DDE+安装器     ${C_BOLD}[3]${C_RST} 内核 + u-boot
-   ${C_BOLD}[4]${C_RST} 打包 root.ext4     ${C_BOLD}[5]${C_RST} 合成整盘镜像       ${C_BOLD}[9]${C_RST} rkmpp + mpv 硬解栈
-   ${C_BOLD}[11]${C_RST} 母本 → 装内核 + 打包本板 root.ext4
-   ${C_BOLD}[6]${C_RST} 2 + 3 连跑（兼容旧用法）
-
-  ${C_DIM}工具${C_RST}
-   ${C_BOLD}[7]${C_RST} 修复中断的半配置包    ${C_BOLD}[8]${C_RST} 清理构建产物    ${C_BOLD}[q]${C_RST} 退出
+  板卡   ${C_CY}${_board_line}${C_RST}
+  口味   ${C_CY}${_fc}${C_RST}    DTB ${C_DIM}${BOOT_FDT_FILE:-按板卡 ID 模糊匹配}${C_RST}
+  内核包 ${_pkg}
+  母本   ${_base}
+  镜像   ${C_DIM}${OUT_IMG}${C_RST}
 $_UI_RULE
-  ${C_DIM}回车 = 0 ｜ 可连写 1 2 9 10 或 345 ｜ --help 全部选项 ｜ --list-boards 板卡${C_RST}
+  ${C_CY}${C_BOLD}▍推荐路线${C_RST}
+   ${C_BOLD}[ 0]${C_RST}  完整流程     1→2→3→9→4→5 一把出整盘 img    ${C_DIM}约 6–8 小时${C_RST}
+   ${C_BOLD}[12]${C_RST}  从母本出货   复制母本→装本板内核→合成 img  ${C_DIM}约 20–30 分钟${C_RST}
+
+  ${C_CY}${C_BOLD}▍备料 · 内核 / u-boot deb${C_RST}
+   ${C_BOLD}[ K]${C_RST}  本地编 armbian 内核+u-boot → 自动归档 debs/ ${C_DIM}约 40–90 分钟${C_RST}
+   ${C_BOLD}[ I]${C_RST}  从 armbian 输出目录导入现成 deb
+
+  ${C_CY}${C_BOLD}▍通用母本${C_RST}
+   ${C_BOLD}[10]${C_RST}  打包通用 root.ext4 (不含内核)  ${C_DIM}桌面 1→2→9→10 ｜ 服务器 1→10${C_RST}
+   ${C_BOLD}[11]${C_RST}  母本 → 装本板内核 → 打板卡专属 ext4
+
+  ${C_CY}${C_BOLD}▍分步 (按执行顺序)${C_RST}
+   ${C_BOLD}[ 1]${C_RST}  基础 rootfs       ${C_BOLD}[ 2]${C_RST}  桌面 DDE+安装器    ${C_BOLD}[ 9]${C_RST}  rkmpp 硬解栈
+   ${C_BOLD}[ 3]${C_RST}  装内核+u-boot     ${C_BOLD}[ 4]${C_RST}  打包 root.ext4     ${C_BOLD}[ 5]${C_RST}  合成整盘镜像
+   ${C_BOLD}[ 6]${C_RST}  = 2+3 连跑 (旧用法)
+
+  ${C_CY}${C_BOLD}▍工具${C_RST}
+   ${C_BOLD}[ 7]${C_RST}  修复半配置包      ${C_BOLD}[ 8]${C_RST}  清理构建产物       ${C_BOLD}[ q]${C_RST}  退出
+$_UI_RULE
+  ${C_DIM}回车 = 0 ｜ 数字可连写 (345 / 1 2 9 10) ｜ K·I = 内核/u-boot 备料 ｜ --help 全部选项${C_RST}
 EOF
+}
+
+# 菜单项 K: 本地编译 armbian 内核/u-boot deb 并归档进 debs/<board>/
+menu_kub() {
+    local s="scripts/build-kernel-uboot-local.sh"
+    [ -r "$s" ] || s="$(dirname "$0")/scripts/build-kernel-uboot-local.sh"
+    [ -r "$s" ] || { warn "找不到 $s —— 请先把仓库(含 scripts/)同步到本机"; return 0; }
+    if [ -z "$BOARD_ID" ] || [ "$BOARD_ID" = "generic" ]; then
+        warn "当前板卡为 generic, 无法定位 KERNEL_TARGET —— 请用 --board <id> 重启 (--list-boards 看清单)"
+        return 0
+    fi
+    log "本地编译内核+u-boot: $s --board $BOARD_ID (日志另见 logs/kub-*)"
+    bash "$s" --board "$BOARD_ID" || warn "本地编译未成功完成, 可查上面的报错处理后重按 K"
+}
+
+# 菜单项 I: 从已有 armbian 编译输出导入 deb (不触发编译)
+menu_import() {
+    local s="debs/import-from-armbian.sh"
+    [ -r "$s" ] || s="$(dirname "$0")/debs/import-from-armbian.sh"
+    [ -r "$s" ] || { warn "找不到 $s"; return 0; }
+    if [ -z "$BOARD_ID" ] || [ "$BOARD_ID" = "generic" ]; then
+        warn "当前板卡为 generic —— 请用 --board <id> 重启后再导入"
+        return 0
+    fi
+    bash "$s" "$BOARD_ID" || warn "导入未完成, 确认 armbian 输出目录后重按 I (--armbian-out 可覆盖路径)"
 }
 
 usage() {
@@ -2658,6 +2687,7 @@ $_UI_RULE
    10  打包通用 root.ext4（不含内核/u-boot，即"母本"）
    11  母本 → 装本板内核/u-boot → 板卡专属 root.ext4
    12  = 11 + 5（从母本一步出货，最常用）
+   K / I 仅交互菜单内可用: K=本地编 armbian 内核+u-boot deb; I=导入现成 deb
 
   ${C_DIM}通用母本流水线（一次贵，之后每块板很便宜）${C_RST}
    # ① 一次性（3-5 小时），得到不含内核的通用母本
@@ -2729,10 +2759,12 @@ menu_pick() {
         [ -z "${_pick:-}" ] && _pick=0
         case "$_pick" in
             q|Q|quit|exit) printf "  ${C_DIM}已退出${C_RST}\n"; exit 0 ;;
+            k|K)           menu_kub ;;
+            i|I)           menu_import ;;
             10|11|12)      run_step_num "$_pick" || RC=1; break ;;
             [0-9])         run_step_num "$_pick" || RC=1; break ;;
             [0-9][0-9]*)   run_step_digits "$_pick" || RC=1; break ;;
-            *)             printf "  ${C_YL}无效输入: %s${C_RST}  ${C_DIM}(0-12 或 q)${C_RST}\n" "$_pick" ;;
+            *)             printf "  ${C_YL}无效输入: %s${C_RST}  ${C_DIM}(0-12 / K / I / q)${C_RST}\n" "$_pick" ;;
         esac
     done
     printf "\n  ${C_DIM}本次结束。再运行一次可继续下一步${C_RST}\n"

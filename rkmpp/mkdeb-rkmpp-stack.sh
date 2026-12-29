@@ -34,9 +34,11 @@ command -v dpkg-deb >/dev/null || { echo "[mkdeb] 缺少 dpkg-deb (装 dpkg-dev)
 command -v dpkg-shlibdeps >/dev/null || { echo "[mkdeb] 缺少 dpkg-shlibdeps (装 devscripts)"; exit 1; }
 
 ARCH="$(dpkg --print-architecture)"
-MPV_VER="$(/usr/local/bin/mpv --version 2>/dev/null | head -1 | awk '{print $2}')"
+# dpkg Version 的 upstream 段必须数字开头: mpv 报 "v0.41.0-dev-gXXXX-dirty"、
+# ffmpeg 报 "n7.1.1-dirty", 须剥掉 v/n 前缀与 -dev/-dirty 后缀 (run 52467815718 实证)
+MPV_VER="$(/usr/local/bin/mpv --version 2>/dev/null | head -1 | awk '{print $2}' | sed 's/^v//' | cut -d- -f1)"
 [ -n "$MPV_VER" ] || { echo "[mkdeb] 读不到 /usr/local/bin/mpv 版本 —— 栈还没编译安装?"; exit 1; }
-FF_VER="$(/usr/local/bin/ffmpeg -hide_banner -version 2>/dev/null | head -1 | awk '{print $3}')"
+FF_VER="$(/usr/local/bin/ffmpeg -hide_banner -version 2>/dev/null | head -1 | awk '{print $3}' | sed 's/^n//' | cut -d- -f1)"
 VER="${MPV_VER}+rkmpp.ff${FF_VER:-0}.$(date +%Y%m%d)"
 PKG="rkmpp-stack_${VER}_${ARCH}.deb"
 
@@ -124,7 +126,9 @@ EOF
     -l"/usr/local/lib:/usr/local/lib/ffmpeg-rkmpp" \
     /usr/local/bin/mpv /usr/local/bin/ffmpeg /usr/local/bin/ffprobe ) \
   || { echo "[mkdeb] dpkg-shlibdeps 失败 (装 devscripts 并在目标发行版 chroot 内运行)"; exit 1; }
-SHLIBS_DEPS="$(sed -n 's/^shlibs:Depends=//p' "$STAGE/debian/substvars" 2>/dev/null || true)"
+# 剔除指向本包自身的依赖 (shlibs.local 登记的包内自带库会漏进来)
+SHLIBS_DEPS="$(sed -n 's/^shlibs:Depends=//p' "$STAGE/debian/substvars" 2>/dev/null \
+    | tr ',' '\n' | sed 's/^[[:space:]]*//' | grep -vE '^rkmpp-stack ' | paste -sd, - | sed 's/,/, /g' || true)"
 echo "[mkdeb] shlibs Depends: ${SHLIBS_DEPS:-<空>}"
 
 . /etc/os-release 2>/dev/null || true

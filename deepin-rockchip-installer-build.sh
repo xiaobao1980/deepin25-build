@@ -1887,10 +1887,20 @@ step_pack() {
     done
     [ -n "$_miss" ] && die "打包中止, rootfs 缺少首启必备文件:$_miss  —— 请先重跑第 2a 步 (--desktop)"
     # helper/主机密钥权限复核 (2026-12-28: mkfs -d 原样保留权限, rootfs 源被污染则 img 直接带病出货)
-    if [ -e "$ROOTFS_DIR/usr/lib/dbus-1.0/dbus-daemon-launch-helper" ]; then
-        _lhmode=$(stat -c '%U:%G %a' "$ROOTFS_DIR/usr/lib/dbus-1.0/dbus-daemon-launch-helper" 2>/dev/null)
+    # 2026-12-29 实测: 第 2 步校正后, 后续任何 apt 事务都可能延后触发 trigproc dbus ->
+    # postinst 把属组写回 root:kvm。故这里不 die, 而是打包临界点就地再校正 + 复核, 时序无关。
+    for _lh in "$ROOTFS_DIR/usr/lib/dbus-1.0/dbus-daemon-launch-helper" \
+               "$ROOTFS_DIR/usr/libexec/dbus-1/dbus-daemon-launch-helper"; do
+        [ -e "$_lh" ] || continue
+        _lhmode=$(stat -c '%U:%G %a' "$_lh" 2>/dev/null)
+        if [ "$_lhmode" != "root:messagebus 4750" ]; then
+            chown root:messagebus "$_lh" 2>/dev/null || sudo chown root:messagebus "$_lh"
+            chmod 4750 "$_lh" 2>/dev/null || sudo chmod 4750 "$_lh"
+            _lhmode=$(stat -c '%U:%G %a' "$_lh" 2>/dev/null)
+            log "打包前补正 launch-helper: $_lhmode (${_lh#$ROOTFS_DIR})"
+        fi
         [ "$_lhmode" = "root:messagebus 4750" ] || die "打包中止: launch-helper 权限 $_lhmode != root:messagebus 4750"
-    fi
+    done
     _badkey=$(find "$ROOTFS_DIR/etc/ssh" -maxdepth 1 -name 'ssh_host_*_key' ! -perm 600 2>/dev/null)
     [ -z "$_badkey" ] || die "打包中止: ssh 主机私钥权限过宽: $_badkey"
     log "打包前校验通过: 安装器/OEM 配置/lightdm 启用/扩容服务/首启标记/dbus helper/ssh 私钥齐备"

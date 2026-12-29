@@ -2121,6 +2121,23 @@ step_kernel_ext4() {
     NDTB=$(find "$MNT"/boot/dtb* -name '*.dtb' 2>/dev/null | wc -l | tr -d ' ' || true)
     [ "${NDTB:-0}" -ge 1 ] || { umount -l "$MNT"; die "装完仍无 dtb —— linux-dtb 包没装进去"; }
 
+    # 4b) launch-helper 临界点自愈 (2026-12-29 母本出货实测: 派发 12 的装内核 apt 事务
+    # 会延后触发 trigproc dbus -> postinst 把属组写回 root:kvm, 而 step_pack 的守卫
+    # 只护 rootfs 路线, 母本路线必须在卸载前就地再校正一道)
+    for _lh in "$MNT/usr/lib/dbus-1.0/dbus-daemon-launch-helper" \
+               "$MNT/usr/libexec/dbus-1/dbus-daemon-launch-helper"; do
+        [ -e "$_lh" ] || continue
+        _lhmode=$(stat -c '%U:%G %a' "$_lh" 2>/dev/null)
+        if [ "$_lhmode" != "root:messagebus 4750" ]; then
+            chown root:messagebus "$_lh" 2>/dev/null || sudo chown root:messagebus "$_lh"
+            chmod 4750 "$_lh" 2>/dev/null || sudo chmod 4750 "$_lh"
+            _lhmode=$(stat -c '%U:%G %a' "$_lh" 2>/dev/null)
+            log "装内核后补正 launch-helper: $_lhmode (${_lh#$MNT})"
+        fi
+        [ "$_lhmode" = "root:messagebus 4750" ] || \
+            { umount -l "$MNT"; die "出货中止: launch-helper 权限 $_lhmode != root:messagebus 4750"; }
+    done
+
     # 5) 收尾: 卸载 + 一致性检查
     sync
     umount "$MNT"

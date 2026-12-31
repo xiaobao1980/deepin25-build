@@ -2181,6 +2181,9 @@ step_kernel_ext4() {
     umount "$MNT"
     rm -rf "$MNT"
     trap - EXIT
+    # chroot 装内核期间 vendor deb 维护脚本会把根 inode 改回 0700:1000
+    # (2026-12-31 实测: 母本 0755:root, 装完内核板级副本又变脏), 卸载后一律重封。
+    seal_fs_root "$OUT_EXT4"
     e2fsck -fy "$OUT_EXT4" >/dev/null 2>&1 || true
 
     log "完成: $OUT_EXT4"

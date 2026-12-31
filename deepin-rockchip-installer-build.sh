@@ -1886,8 +1886,11 @@ set_inode_field <2> i_mode 040755
 set_inode_field <2> i_uid 0
 set_inode_field <2> i_gid 0
 SEALEOF
-    _info=$(debugfs -R 'stat <2>' "$fs" 2>/dev/null | head -2)
-    echo "$_info" | grep -q '040755' || die "根 inode 封印失败: $fs ($_info)"
+    _info=$(debugfs -R 'stat <2>' "$fs" 2>/dev/null | head -3)
+    # stat 回显是 "Mode:  0755" (不含文件类型高位) + 第三行 User/Group, 按此校验
+    echo "$_info" | grep -qE 'Mode:\s+0755' &&
+    echo "$_info" | grep -qE 'User:\s+0\s+Group:\s+0' ||
+        die "根 inode 封印失败: $fs ($_info)"
     log "根目录 inode 已封印 040755 root:root ($(basename "$fs"))"
 }
 

@@ -1323,11 +1323,16 @@ else
 fi
 mkdir -p /etc/immutable.conf
 [ -s /etc/immutable.conf/base-name ] || echo "deepin" > /etc/immutable.conf/base-name
-grep -q '^Version=25' /etc/deepin-version 2>/dev/null || {
-    echo "[FATAL] /etc/deepin-version 无效, 首启安装器将拿不到 V25 版本号" >&2
+# 2026-12-31 实测: crimson 上游 deepin-desktop-base 已把 desktop-version 升到 Version=27,
+# 写死 ^Version=25 校验会误杀整条 2a。安装器只需要拿得到一个非空版本号(自行拼 "V<数字>"),
+# 故校验放宽为任意数字版本; 文件缺失的兜底仍按交付基线写 25。
+VNUM=$(grep -m1 '^Version=' /etc/deepin-version 2>/dev/null | awk -F= '{print $2}')
+if ! printf '%s' "$VNUM" | grep -qE '^[0-9]+$'; then
+    echo "[FATAL] /etc/deepin-version 无效 (Version='$VNUM'), 首启安装器将拿不到版本号" >&2
     exit 1
-}
-echo "[info] deepin-version / immutable.conf/base-name 已就位"
+fi
+[ "$VNUM" = "25" ] || echo "[warn] 上游 desktop-version 是 V$VNUM (非交付基线 V25), 按上游值出货"
+echo "[info] deepin-version (V$VNUM) / immutable.conf/base-name 已就位"
 
 # --- 调试模式 (仅当 JOURNAL_REMOTE 非空): journald 远程转发 + dbus 失败现场落盘 ---
 if [ -n "${JOURNAL_REMOTE}" ]; then

@@ -6,3 +6,5 @@ packages/
 *.ext4
 *.deb
 .workbuddy/
+rkmpp/debs/ci/
+deepin-rockchip-installer-build_副本.sh

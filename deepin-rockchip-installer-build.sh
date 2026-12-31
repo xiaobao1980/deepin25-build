@@ -840,10 +840,13 @@ keep-open=no
 # 不记断点, 下次仍从头播; 想续播改 yes
 save-position-on-quit=no
 
-# 链式回退: rkmpp 零拷贝 -> rkmpp-copy 回拷 -> auto-safe -> 软解
-# rkmpp 零拷贝在 mpv 下常无人接管渲染("Could not create device"), 自动落 rkmpp-copy:
-# VPU 硬解 + 帧回拷, CPU 仍远低于软解。真零拷贝请用 Kodi。
-hwdec=rkmpp,rkmpp-copy,auto-safe
+# 默认 rkmpp-copy: VPU 硬解 + 帧回拷, CPU 仍远低于软解。
+# 勿用回退链 "rkmpp,rkmpp-copy,auto-safe"——10bit 片源 rkmpp 零拷贝解码是成功的,
+# 失败发生在渲染层(panfrost 无 NV15 dmabuf 映射、RGA 被内核拒映射 MPP 缓冲),
+# mpv 只在解码建立失败时才走链, 结果永远停在 rkmpp → 蓝屏
+# (2026-12-29 CM3588 三条 10bit HDR 片源实测)。真零拷贝修复等内核 RGA/MPP 域问题,
+# 8bit-only 环境想省带宽可手工改回 hwdec=rkmpp。
+hwdec=rkmpp-copy
 
 deinterlace=auto
 swapchain-depth=8
@@ -1727,8 +1730,8 @@ VIN
     #     双包模式 (scaffold 拆分档: rkmpp-stack 不含 mpv + mpv-rkmpp 依赖同版本锁) ---
     if [ "${RKMPP_DEB:-auto}" != "no" ]; then
         local DEB_DIR="${RKMPP_DEB_DIR:-$ASSET_DIR/debs}" cand mpvcand mode
-        cand="$(ls -1t "$DEB_DIR"/rkmpp-stack_*_arm64.deb 2>/dev/null | head -1 || true)"
-        mpvcand="$(ls -1t "$DEB_DIR"/mpv-rkmpp_*_arm64.deb 2>/dev/null | head -1 || true)"
+        cand="$(ls -1 "$DEB_DIR"/rkmpp-stack_*_arm64.deb 2>/dev/null | sort -V | tail -1 || true)"
+        mpvcand="$(ls -1 "$DEB_DIR"/mpv-rkmpp_*_arm64.deb 2>/dev/null | sort -V | tail -1 || true)"
         mode=none
         [ -n "$cand" ] && mode=single
         [ -n "$cand" ] && [ -n "$mpvcand" ] && mode=dual
@@ -1742,10 +1745,18 @@ set -x
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq || true
 # 双包必须同一事务: mpv-rkmpp 用 Depends: rkmpp-stack (= 同版本) 锁死配对。
-# scaffold 档 Conflicts: mpv / librockchip-mpp1, apt -y 会自动连带移除
-# 2a 装的发行版 mpv 与 librockchip-mpp1 (+依赖它的 gstreamer1.0-rockchip1)。
+# scaffold -5 起已去掉 Conflicts (包内文件全在 /usr/local, 与发行版零重叠);
+# 旧 deb (-4 及以前) 带 Conflicts: librockchip-mpp1, 而 crimson 发行版
+# libavcodec60 硬依赖 librockchip-mpp1 —— apt -y 会把 kwin/dde-cc/pulseaudio
+# 等桌面全家级联移除 (2026-12-29 CM3588 母本首启黑屏事故实证)。
+# 故装前先模拟, 见到桌面关键包被顶就直接放弃捷径回落源码编译。
 PKGS="/root/rkmpp-stack.deb"
 [ -f /root/mpv-rkmpp.deb ] && PKGS="$PKGS /root/mpv-rkmpp.deb"
+if apt-get -s install -y $PKGS 2>/dev/null \
+   | grep -E '^Remv +(dde-kwin|kwin-|dde-control-center|dde-file-manager|pulseaudio|deepin-desktop-environment|libasound2-plugins|ffmpeg)( |$)'; then
+    echo "[deb-shortcut] 检测到旧 deb 的 Conflicts 会级联移除桌面栈, 放弃捷径"
+    exit 1
+fi
 if apt-get install -y $PKGS; then
     exit 0
 fi
@@ -1859,6 +1870,23 @@ rootfs_path_ok() {
 }
 
 #===============================================================================
+# mkfs.ext4 -d 会把"源目录自身"的模式/属主原样拷进新文件系统根 inode。
+# mmdebstrap 源目录常是 0700 普通用户属主, 带进 img 后所有 User= 服务
+# 切用户后 chdir("/") 直接 200/CHDIR, dbus/logind 全灭 (2026-12-29 CM3588 首启事故)。
+# 故 mkfs 之后一律用 debugfs 把根 inode 强制封成 040755 root:root。
+seal_fs_root() {
+    local fs="$1" _info
+    debugfs -w "$fs" >/dev/null 2>&1 <<'SEALEOF'
+set_inode_field <2> i_mode 040755
+set_inode_field <2> i_uid 0
+set_inode_field <2> i_gid 0
+SEALEOF
+    _info=$(debugfs -R 'stat <2>' "$fs" 2>/dev/null | head -2)
+    echo "$_info" | grep -q '040755' || die "根 inode 封印失败: $fs ($_info)"
+    log "根目录 inode 已封印 040755 root:root ($(basename "$fs"))"
+}
+
+#===============================================================================
 # 第 3 步: 打包 root.ext4
 #===============================================================================
 step_pack() {
@@ -1917,6 +1945,7 @@ step_pack() {
     rm -f "$OUT_EXT4"
     dd if=/dev/zero of="$OUT_EXT4" bs=1M count=0 seek="$SIZE_MB"
     mkfs.ext4 -d "$ROOTFS_DIR" -L root "$OUT_EXT4"
+    seal_fs_root "$OUT_EXT4"
 
     e2fsck -fy "$OUT_EXT4" || true
     log "完成: $(ls -lh "$OUT_EXT4" | awk '{print $5, $9}')"
@@ -2041,6 +2070,7 @@ step_pack_base() {
     rm -f "$BASE_EXT4"
     dd if=/dev/zero of="$BASE_EXT4" bs=1M count=0 seek="$SIZE_MB" status=none
     mkfs.ext4 -q -d "$ROOTFS_DIR" -L deepin-base "$BASE_EXT4"
+    seal_fs_root "$BASE_EXT4"
     e2fsck -fy "$BASE_EXT4" || true
 
     log "完成: $(ls -lh "$BASE_EXT4" | awk '{print $5, $9}')  可用空间 $(ext4_free_mb "$BASE_EXT4") MiB"
